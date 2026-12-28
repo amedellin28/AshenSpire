@@ -89,4 +89,46 @@ test('A real expedition defeat persists meta once; unlocks aren’t changed by a
  const {e,store}=fresh({seed:24});const old=e.meta.runs;e.abandon();assert.equal(e.run.phase,'defeat');assert.equal(e.meta.runs,old+1);const snapshot=store.snapshot();
  e.abandon();e.save();assert.equal(store.snapshot(),snapshot);const restore=new E(store);assert.equal(restore.meta.runs,old+1);assert.equal(restore.run.phase,'defeat');
 });
+test('Each of ten floors has a unique panorama and every new soundtrack and enemy cue exists',()=>{
+ const crypto=require('node:crypto'),hashes=new Set();
+ for(let f=1;f<=10;f++){
+  const file=path.join(dist,'art','floor-'+String(f).padStart(2,'0')+'.webp');const b=fs.readFileSync(file);
+  assert(b.length>10000);assert.equal(b.subarray(8,12).toString(),'WEBP');hashes.add(crypto.createHash('sha256').update(b).digest('hex'));
+ }
+ assert.equal(hashes.size,10);
+ for(const f of ['music/spire-approach.mp3','music/spire-depths.mp3','music/spire-battle.mp3','music/spire-boss.mp3','sfx/enemy-hit.mp3','sfx/enemy-miss.mp3','sfx/enemy-dread.mp3'])assert(fs.statSync(path.join(dist,f)).size>10000,f);
+});
+test('Enemy attack feedback reports the actual target, D20 math, HP loss and guarded hits',()=>{
+ const seen=new Set();
+ for(let seed=1;seed<=100;seed++){
+  const {e}=fresh({seed,startingRelic:'ember-charm'});e.enterDev();e.devJump(1,'combat');
+  const before=e.run.hp;const v=action(e,o=>o.id==='guard');const a=v.result.enemyAction;
+  assert(a&&v.result.playerAction&&Array.isArray(v.result.alliedActions));assert.equal(a.target,e.run.name);
+  assert(a.roll>=1&&a.roll<=20);assert.equal(a.total,a.roll+a.modifier);assert.equal(a.targetAC,e.run.ac+4);
+  assert.equal(a.damage,before-e.run.hp);assert(a.damage>=0);assert(a.title&&a.story&&a.actor);assert(Array.isArray(a.changes));seen.add(a.tone);
+  if(a.damage>0)assert(a.changes.some(c=>c.label==='HP'&&Number(c.value)===-a.damage));
+  if(a.roll===1)assert.equal(a.tone,'miss');
+  if(a.roll===20)assert.equal(a.tone,'critical');
+  if(a.roll!==20&&a.total<a.targetAC)assert.equal(a.damage,0);
+ }
+ assert(seen.has('miss')&&seen.has('guard')&&seen.has('critical'),'expected multiple real outcomes');
+});
+test('Dread pulse reports resource loss and no fictional attack roll',()=>{
+ const {e}=fresh({seed:298});e.enterDev();e.devJump(5,'boss');
+ action(e,o=>o.id==='guard'); e.devRefill();action(e,o=>o.id==='guard');e.devRefill();
+ // Advance to the telegraphed dread attack, guarding and refreshing safely.
+ for(let n=0;n<10&&e.run.combat.intentKey!=='dread';n++){action(e,o=>o.id==='guard');e.devRefill()}
+ assert.equal(e.run.combat.intentKey,'dread');e.devSet({resolve:1});const before={hp:e.run.hp,resolve:e.run.resolve,corruption:e.run.corruption};
+ const v=action(e,o=>o.id==='guard');const a=v.result.enemyAction;
+ assert.equal(a.tone,'dread');assert.equal(a.roll,undefined);assert.equal(a.resolveLoss,before.resolve-e.run.resolve);assert.equal(a.corruptionGain,e.run.corruption-before.corruption);assert.equal(a.damage,before.hp-e.run.hp);assert(a.resolveLoss>0&&a.corruptionGain>0);
+});
+test('A killing blow cannot trigger an enemy retaliation',()=>{
+ const {e}=fresh({seed:92,startingRelic:'ember-charm'});e.enterDev();e.devJump(1,'combat');e.run.combat.hp=1;e.devRoll(20);const v=action(e,o=>o.id==='attack');
+ assert.equal(v.result.enemyAction,null);assert.equal(v.result.playerAction.roll,20);assert.equal(v.phase,'reward');assert.equal(v.result.tone,'victory');
+});
+test('Enemy feedback persists intact when a normal combat save is reloaded',()=>{
+ const {e,store}=fresh({seed:19});e.act(e.run.doors.find(d=>d.kind==='combat').id);const v=action(e,o=>o.id==='guard');
+ assert(v.result.enemyAction&&v.result.playerAction);const restored=new E(store);
+ assert.deepEqual(clone(restored.getView().result),clone(v.result));
+});
 console.log('\n'+passed+' passed, '+failed+' failed');process.exitCode=failed?1:0;

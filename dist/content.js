@@ -27,13 +27,13 @@ globalThis.SPIRE_CONTENT = {
 
   classes: {
     Fighter:{desc:'A stalwart weaponmaster able to withstand a punishing counterattack.',hp:30,ac:16,stat:'STR',weapon:'Longsword',skill:'Shield Break',damage:12,ability:'Deal 12 base damage on a hit; guard against the enemy’s retaliation.',summon:{name:'Iron Bulwark',hp:12,damage:4,art:'art/iron-sentinel.webp'}},
-    Ranger:{desc:'An agile hunter who can mark and strike vulnerable targets.',hp:27,ac:15,stat:'DEX',weapon:'Longbow',skill:'Pinning Shot',damage:11,ability:'A focused special attack dealing 11 base damage on a hit.',summon:{name:'Mist Antler',hp:12,damage:4,art:'art/spectral-stag.webp'}},
+    Ranger:{desc:'An agile hunter who can mark and strike vulnerable targets.',hp:27,ac:15,stat:'DEX',weapon:'Longbow',skill:'Pinning Shot',damage:13,ability:'A focused special attack dealing 13 base damage on a hit.',summon:{name:'Mist Antler',hp:12,damage:4,art:'art/spectral-stag.webp'}},
     Rogue:{desc:'A precise skirmisher who exploits openings and evades traps.',hp:24,ac:14,stat:'DEX',weapon:'Twin daggers',skill:'Veiled Strike',damage:14,ability:'Gain an additional hit bonus and deal 14 base damage on a hit.',summon:{name:'Gloam Familiar',hp:10,damage:5,art:'art/shadow-familiar.webp'}},
     Cleric:{desc:'A devoted protector who finds strength in forgotten sanctuaries.',hp:26,ac:15,stat:'WIS',weapon:'Iron mace',skill:'Votive Flame',damage:11,ability:'Deal 11 base damage and restore 2 resolve.',summon:{name:'Votive Wisp',hp:12,damage:4,art:'art/dawn-wisp.webp'}},
-    Wizard:{desc:'A scholar whose careful study unleashes destructive arcane force.',hp:22,ac:12,stat:'INT',weapon:'Runed staff',skill:'Glassbolt',damage:15,ability:'A potent spell dealing 15 base damage on a hit.',summon:{name:'Cinder Elemental',hp:11,damage:6,art:'art/ember-elemental.webp'}},
-    Warlock:{desc:'A pact-bound spellcaster who accepts corruption in exchange for power.',hp:24,ac:13,stat:'CHA',weapon:'Pact blade',skill:'Black Sun',damage:14,ability:'Requires 1 resolve; adds 4 corruption and deals 14 base damage.',summon:{name:'Veilbound Shade',hp:13,damage:6,art:'art/bound-shade.webp'}},
+    Wizard:{desc:'A scholar whose careful study unleashes destructive arcane force.',hp:24,ac:13,stat:'INT',weapon:'Runed staff',skill:'Glassbolt',damage:17,ability:'A potent spell dealing 17 base damage on a hit.',summon:{name:'Cinder Elemental',hp:11,damage:6,art:'art/ember-elemental.webp'}},
+    Warlock:{desc:'A pact-bound spellcaster who accepts corruption in exchange for power.',hp:26,ac:14,stat:'CHA',weapon:'Pact blade',skill:'Black Sun',damage:17,ability:'Requires 1 resolve; adds 2 corruption and deals 17 base damage.',summon:{name:'Veilbound Shade',hp:13,damage:6,art:'art/bound-shade.webp'}},
     Paladin:{desc:'An oathsworn champion combining steel, healing and conviction.',hp:30,ac:16,stat:'STR',weapon:'Greatsword',skill:'Oathfire',damage:13,ability:'Deal 13 base damage and restore 4 health.',summon:{name:'Oathforged Guardian',hp:15,damage:4,art:'art/oath-guardian.webp'}},
-    Bard:{desc:'An inspiring adventurer who bends sound, courage and fortune.',hp:24,ac:13,stat:'CHA',weapon:'Rapier',skill:'Resonant Verse',damage:10,ability:'Deal 10 base damage and restore 2 resolve.',summon:{name:'Harmonic Echo',hp:11,damage:5,art:'art/echo-spirit.webp'}}
+    Bard:{desc:'An inspiring adventurer who bends sound, courage and fortune.',hp:26,ac:14,stat:'CHA',weapon:'Rapier',skill:'Resonant Verse',damage:12,ability:'Deal 12 base damage and restore 2 resolve.',summon:{name:'Harmonic Echo',hp:11,damage:5,art:'art/echo-spirit.webp'}}
   },
 
   backgrounds: {
@@ -46,7 +46,7 @@ globalThis.SPIRE_CONTENT = {
   },
 
   pets: {
-    wolf:{name:'Coal Wolf',desc:'A soot-gray wolf with a sharp nose and loyal heart. Reliable biting attacks.',hp:14,damage:4,ac:13,art:'art/wolf.webp'},
+    wolf:{name:'Coal Wolf',desc:'A soot-gray wolf with a sharp nose and loyal heart. Rolls to land reliable biting attacks.',hp:14,damage:4,ac:13,art:'art/wolf.webp'},
     raven:{name:'Gleam Raven',desc:'An observant bird with bright eyes. Small and notably hard to hit.',hp:10,damage:2,ac:15,art:'art/raven.webp'},
     fox:{name:'Copper Fox',desc:'A quick, clever companion with a knack for slipping out of danger.',hp:11,damage:3,ac:14,art:'art/fox.webp'},
     hound:{name:'Basalt Hound',desc:'A patient shelter dog accustomed to crossing ruins. More durable than most pets.',hp:19,damage:3,ac:12,art:'art/hound.webp'},
@@ -94,19 +94,19 @@ globalThis.SPIRE_CONTENT = {
   },
 
   enemies: {
-    boneguard:{name:'Ossuary Sentry',desc:'A skeletal guard moves inside a suit of mismatched bronze. A thin silver wire runs from its jaw to a bell at its waist; each deliberate movement is announced by a tiny chime.',kind:'normal',minFloor:1,maxFloor:4,hp:16,ac:12,attack:3,die:4,art:'art/boneguard.webp'},
-    'cavern-mite':{name:'Shale Skitterer',desc:'A many-legged scavenger clings to the ceiling. Its translucent armor is dusted with mineral flakes, and it darts from pillar to pillar seeking a moment to pounce.',kind:'normal',minFloor:1,maxFloor:4,hp:15,ac:11,attack:4,die:4,art:'art/cavern-mite.webp'},
-    'iron-wraith':{name:'Rustbound Ghost',desc:'A figure of smoke and oxidized iron drifts between broken tools. Its chains lift before each attack, whispering in a language no living smith remembers.',kind:'normal',minFloor:2,maxFloor:9,hp:21,ac:13,attack:4,die:6,art:'art/iron-wraith.webp'},
-    'ash-hound':{name:'Cinder Jackal',desc:'The creature’s charcoal hide is cracked with luminous orange fissures. It circles on silent paws, smoke gathering at its teeth like a second set of fangs.',kind:'normal',minFloor:2,maxFloor:9,hp:23,ac:12,attack:4,die:6,art:'art/ash-hound.webp'},
-    sporeling:{name:'Mycelial Husk',desc:'Fungal threads tug an empty suit of armor upright. Swollen blue caps pulse along its spine, scattering spores that cling to your armor.',kind:'normal',minFloor:1,maxFloor:9,hp:19,ac:11,attack:3,die:6,art:'art/sporeling.webp'},
-    'flame-adept':{name:'Ember Apostate',desc:'A masked figure drags a smoldering staff across the stone. Its fractured mask reflects each flame as if a tiny sun has been trapped behind it.',kind:'normal',minFloor:6,maxFloor:9,hp:27,ac:14,attack:5,die:6,art:'art/flame-adept.webp'},
+    boneguard:{name:'Ossuary Sentry',desc:'A skeletal guard moves inside a suit of mismatched bronze. A thin silver wire runs from its jaw to a bell at its waist; each deliberate movement is announced by a tiny chime.',kind:'normal',minFloor:1,maxFloor:4,hp:20,ac:13,attack:4,die:4,art:'art/boneguard.webp'},
+    'cavern-mite':{name:'Shale Skitterer',desc:'A many-legged scavenger clings to the ceiling. Its translucent armor is dusted with mineral flakes, and it darts from pillar to pillar seeking a moment to pounce.',kind:'normal',minFloor:1,maxFloor:4,hp:19,ac:12,attack:4,die:4,art:'art/cavern-mite.webp'},
+    'iron-wraith':{name:'Rustbound Ghost',desc:'A figure of smoke and oxidized iron drifts between broken tools. Its chains lift before each attack, whispering in a language no living smith remembers.',kind:'normal',minFloor:2,maxFloor:9,hp:25,ac:14,attack:5,die:6,art:'art/iron-wraith.webp'},
+    'ash-hound':{name:'Cinder Jackal',desc:'The creature’s charcoal hide is cracked with luminous orange fissures. It circles on silent paws, smoke gathering at its teeth like a second set of fangs.',kind:'normal',minFloor:2,maxFloor:9,hp:26,ac:13,attack:5,die:6,art:'art/ash-hound.webp'},
+    sporeling:{name:'Mycelial Husk',desc:'Fungal threads tug an empty suit of armor upright. Swollen blue caps pulse along its spine, scattering spores that cling to your armor.',kind:'normal',minFloor:1,maxFloor:9,hp:22,ac:12,attack:4,die:6,art:'art/sporeling.webp'},
+    'flame-adept':{name:'Ember Apostate',desc:'A masked figure drags a smoldering staff across the stone. Its fractured mask reflects each flame as if a tiny sun has been trapped behind it.',kind:'normal',minFloor:6,maxFloor:9,hp:32,ac:15,attack:6,die:6,art:'art/flame-adept.webp'},
 
-    'elite-revenant':{name:'Brass Revenant',desc:'The brass-armored champion raises a familiar sword in a ceremony repeated far beyond death. A hollow notch in its breastplate glows as it draws closer.',kind:'elite',minFloor:2,maxFloor:9,hp:30,ac:14,attack:5,die:6,art:'art/elite-revenant.webp'},
-    'elite-stalker':{name:'Lintel Stalker',desc:'A towering creature unfolds itself from the stone frame of a sealed door. Too many hands grip the edges, preparing to thrust it across the room in a single violent movement.',kind:'elite',minFloor:3,maxFloor:9,hp:33,ac:13,attack:5,die:8,art:'art/elite-stalker.webp'},
-    'elite-construct':{name:'Furnace Idol',desc:'A broad idol of blackened ceramic houses a rotating heart of liquid metal. The mechanism clicks loudly before it moves, giving you just enough time to read its intentions.',kind:'elite',minFloor:6,maxFloor:9,hp:39,ac:15,attack:6,die:6,art:'art/elite-construct.webp'},
+    'elite-revenant':{name:'Brass Revenant',desc:'The brass-armored champion raises a familiar sword in a ceremony repeated far beyond death. A hollow notch in its breastplate glows as it draws closer.',kind:'elite',minFloor:2,maxFloor:9,hp:34,ac:15,attack:6,die:6,art:'art/elite-revenant.webp'},
+    'elite-stalker':{name:'Lintel Stalker',desc:'A towering creature unfolds itself from the stone frame of a sealed door. Too many hands grip the edges, preparing to thrust it across the room in a single violent movement.',kind:'elite',minFloor:3,maxFloor:9,hp:38,ac:14,attack:6,die:8,art:'art/elite-stalker.webp'},
+    'elite-construct':{name:'Furnace Idol',desc:'A broad idol of blackened ceramic houses a rotating heart of liquid metal. The mechanism clicks loudly before it moves, giving you just enough time to read its intentions.',kind:'elite',minFloor:6,maxFloor:9,hp:43,ac:16,attack:7,die:8,art:'art/elite-construct.webp'},
 
-    gravewarden:{name:'The Gravewarden',desc:'At the fifth ascent, a vast knight blocks the spiral stair. Names are cut into its shield instead of heraldry. It raises its sword and speaks a single phrase: “One climber. One passage.” Defeat it to breach the Spire’s upper chambers.',kind:'boss',minFloor:5,maxFloor:5,hp:60,ac:14,attack:6,die:8,art:'art/gravewarden.webp'},
-    sovereign:{name:'The Cinder Sovereign',desc:'A crowned figure sits in the chamber at the tower’s height. An inverted furnace hangs from the rafters, feeding embers into its armor. As the Sovereign rises, the stairs below fall quiet. This is the last gate—your climb will end here.',kind:'boss',minFloor:10,maxFloor:10,hp:92,ac:15,attack:7,die:8,art:'art/sovereign.webp'}
+    gravewarden:{name:'The Gravewarden',desc:'At the fifth ascent, a vast knight blocks the spiral stair. Names are cut into its shield instead of heraldry. It raises its sword and speaks a single phrase: “One climber. One passage.” Defeat it to breach the Spire’s upper chambers.',kind:'boss',minFloor:5,maxFloor:5,hp:78,ac:15,attack:7,die:8,art:'art/gravewarden.webp'},
+    sovereign:{name:'The Cinder Sovereign',desc:'A crowned figure sits in the chamber at the tower’s height. An inverted furnace hangs from the rafters, feeding embers into its armor. As the Sovereign rises, the stairs below fall quiet. This is the last gate—your climb will end here.',kind:'boss',minFloor:10,maxFloor:10,hp:112,ac:16,attack:8,die:10,art:'art/sovereign.webp'}
   },
 
   roomTypes: {
