@@ -21,11 +21,11 @@ function fresh(extra={}){const store=new Storage(),e=new E(store);e.newRun({...h
 function action(e,predicate){const v=e.getView(),op=v.options.find(o=>!o.disabled&&predicate(o));assert(op,'no matching action in '+v.phase+': '+v.options.map(x=>x.id+' '+x.label).join(', '));e.act(op.id);return e.getView()}
 test('Content includes all promised core build choices and original dungeon pools',()=>{
  assert.equal(Object.keys(C.races).length,16);assert.equal(Object.keys(C.classes).length,8);
- assert(Object.keys(C.relics).length>=14);assert(Object.keys(C.equipment).length>=4);
+ assert(Object.keys(C.relics).length>=25);assert(Object.keys(C.equipment).length>=10);
  assert(Object.keys(C.pets).length>=5);assert(Object.keys(C.companions).length>=4);
- assert(C.events.length>=8);assert(Object.values(C.enemies).filter(x=>x.kind==='normal').length>=6);
- assert(Object.values(C.enemies).filter(x=>x.kind==='elite').length>=3);
- assert(C.enemies.gravewarden?.kind==='boss'&&C.enemies.sovereign?.kind==='boss');
+ assert(C.events.length>=18);assert(Object.values(C.enemies).filter(x=>x.kind==='normal').length>=10);
+ assert(Object.values(C.enemies).filter(x=>x.kind==='elite').length>=5);
+ assert(C.enemies.gravewarden?.kind==='boss'&&C.enemies.sovereign?.kind==='boss'&&C.enemies['astral-architect']?.kind==='boss');
  for(const r of Object.values(C.races))assert.equal(r.bonus.length,6)
 });
 test('Every content artwork reference exists; portraits/monsters/rooms are actual images',()=>{
@@ -40,7 +40,7 @@ test('Both standalone and GitHub Pages entry points resolve all scripts/styles i
  for(const f of ['music/explore.mp3','music/combat.mp3','sfx/select.mp3','sfx/roll.mp3','sfx/success.mp3','sfx/failure.mp3','fonts/nightwatch-pixel.woff'])assert(fs.statSync(path.join(dist,f)).size>100)
 });
 test('All sixteen races and eight classes can start a valid expedition',()=>{
- for(const race of Object.keys(C.races))for(const cls of Object.keys(C.classes)){const {e}=fresh({race,class:cls});assert(e.run.hp>0);assert(e.run.maxHP>=e.run.hp);assert.equal(e.run.stats.length,6);assert.equal(e.getView().phase,'route')}
+ for(const race of Object.keys(C.races))for(const cls of Object.keys(C.classes)){const {e}=fresh({race,class:cls});assert(e.run.hp>0);assert(e.run.maxHP>=e.run.hp);assert.equal(e.run.stats.length,6);assert.equal(e.getView().phase,'route');assert.equal(e.run.maxFloor,15)}
 });
 test('View is read-only, options are legal, save loads in a new engine',()=>{
  const {e,store}=fresh();const snap=JSON.stringify(e.run),a=clone(e.getView()),b=clone(e.getView());assert.deepEqual(a,b);assert.equal(JSON.stringify(e.run),snap);e.act('no-such-option');assert.equal(JSON.stringify(e.run),snap);e.save();const restored=new E(store);assert.equal(restored.run.name,hunter.name);assert.equal(restored.run.floor,0);assert(restored.getView().options.length>=2)
@@ -64,14 +64,14 @@ test('Forced nat 1 and nat 20 report actual dice and damage',()=>{
 });
 test('Every room type can be tested on every floor without losing the normal save',()=>{
  const {e,store}=fresh();const original=store.snapshot();e.enterDev();
- for(let floor=1;floor<=10;floor++)for(const kind of ['combat','elite','boss','event','merchant','rest','treasure']){
+ for(let floor=1;floor<=15;floor++)for(const kind of ['combat','elite','boss','event','merchant','rest','treasure']){
   const view=e.devJump(floor,kind);assert.equal(e.run.floor,floor);assert(view.options.some(o=>!o.disabled),floor+' '+kind+' no legal choices');assert.equal(store.snapshot(),original);
  }
  e.exitDev();assert.equal(store.snapshot(),original);
 });
-test('A complete sandbox climb reaches both milestone bosses and the final victory',()=>{
+test('A complete fifteen-floor sandbox climb defeats all three bosses and reaches the ending',()=>{
  const {e,store}=fresh({seed:1984});const snapshot=store.snapshot();e.enterDev();const bosses=new Set(),floors=new Set();
- for(let n=0;n<300;n++){
+ for(let n=0;n<500;n++){
   const v=e.getView();floors.add(e.run.floor);
   if(v.phase==='victory')break;
   assert.notEqual(v.phase,'defeat');
@@ -79,24 +79,25 @@ test('A complete sandbox climb reaches both milestone bosses and the final victo
   else if(v.phase==='combat'){if(e.run.combat.kind==='boss')bosses.add(e.run.combat.id);e.devRefill();e.devRoll(20);action(e,o=>o.id==='special'||o.id==='attack')}
   else if(v.phase==='reward'||v.phase==='treasure')action(e,o=>o.id.startsWith('reward-relic-')||o.id==='reward-supplies');
   else if(v.phase==='event'){e.devRoll('pass');action(e,o=>o.id.startsWith('event-'))}
+  else if(v.phase==='levelup')action(e,o=>o.id.startsWith('perk-'));
   else if(v.phase==='merchant'||v.phase==='rest')action(e,o=>o.id==='continue');
   else assert.fail('Unexpected phase '+v.phase);
  }
- assert.equal(e.run.phase,'victory');assert.deepEqual([...bosses],['gravewarden','sovereign']);assert.equal(floors.size,11);assert.equal(store.snapshot(),snapshot);
+ assert.equal(e.run.phase,'victory');assert.deepEqual([...bosses],['gravewarden','astral-architect','sovereign']);assert.equal(floors.size,16);assert.equal(store.snapshot(),snapshot);
  e.exitDev();assert.equal(e.run.floor,0);
 });
 test('A real expedition defeat persists meta once; unlocks aren’t changed by a reload',()=>{
  const {e,store}=fresh({seed:24});const old=e.meta.runs;e.abandon();assert.equal(e.run.phase,'defeat');assert.equal(e.meta.runs,old+1);const snapshot=store.snapshot();
  e.abandon();e.save();assert.equal(store.snapshot(),snapshot);const restore=new E(store);assert.equal(restore.meta.runs,old+1);assert.equal(restore.run.phase,'defeat');
 });
-test('Each of ten floors has a unique panorama and every new soundtrack and enemy cue exists',()=>{
+test('Each of fifteen floors has a unique panorama and each soundtrack and enemy cue exists',()=>{
  const crypto=require('node:crypto'),hashes=new Set();
- for(let f=1;f<=10;f++){
-  const file=path.join(dist,'art','floor-'+String(f).padStart(2,'0')+'.webp');const b=fs.readFileSync(file);
+ for(let f=1;f<=15;f++){
+  const file=path.join(dist,'art',f===10?'floor-10-new.webp':f===15?'floor-10.webp':'floor-'+String(f).padStart(2,'0')+'.webp');const b=fs.readFileSync(file);
   assert(b.length>10000);assert.equal(b.subarray(8,12).toString(),'WEBP');hashes.add(crypto.createHash('sha256').update(b).digest('hex'));
  }
- assert.equal(hashes.size,10);
- for(const f of ['music/spire-approach.mp3','music/spire-depths.mp3','music/spire-battle.mp3','music/spire-boss.mp3','sfx/enemy-hit.mp3','sfx/enemy-miss.mp3','sfx/enemy-dread.mp3'])assert(fs.statSync(path.join(dist,f)).size>10000,f);
+ assert.equal(hashes.size,15);
+ for(const f of ['music/spire-approach.mp3','music/spire-depths.mp3','music/spire-battle.mp3','music/spire-boss.mp3','music/hollow-crown.mp3','music/sovereign-final.mp3','sfx/enemy-hit.mp3','sfx/enemy-miss.mp3','sfx/enemy-dread.mp3'])assert(fs.statSync(path.join(dist,f)).size>10000,f);
 });
 test('Enemy attack feedback reports the actual target, D20 math, HP loss and guarded hits',()=>{
  const seen=new Set();
@@ -143,9 +144,9 @@ test('Every relic, gear piece, starter weapon, armor and supply has distinct art
 });
 test('The enemy telegraph is stable and matches the actual next strike or dread pulse',()=>{
  const keys=new Set();
- for(const floor of [1,4,5,8,10]){
+ for(const floor of [1,4,5,8,10,12,15]){
   const {e}=fresh({seed:100+floor,startingRelic:'ember-charm'});
-  e.enterDev();e.devJump(floor,[5,10].includes(floor)?'boss':'combat');
+  e.enterDev();e.devJump(floor,[5,10,15].includes(floor)?'boss':'combat');
   for(let turn=0;turn<7;turn++){
    e.devRefill();const state=JSON.stringify(e.run),v=e.getView(),p=clone(v.intent);
    assert(p&&p.key&&p.title&&p.summary&&p.guardText,'missing player-actionable intent');
@@ -195,5 +196,67 @@ test('An existing combat save without a persisted intent profile remains playabl
  const p=restored.getView().intent;
  assert(p&&p.summary&&p.guardText);const a=action(restored,o=>o.id==='guard').result.enemyAction;
  assert(a);if(p.key!=='dread')assert.equal(a.modifier,p.attack);
+});
+test('A real v0.3 save keeps its ten-floor finale and can still defeat the original Sovereign',()=>{
+ const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures','legacy-v03.json'),'utf8'));
+ const store=new Storage();
+ store.setItem('ashen-spire-run-v1', JSON.stringify(fixture.run));
+ store.setItem('ashen-spire-meta-v1', JSON.stringify(fixture.meta));
+ const e=new E(store);
+ assert.equal(e.run.maxFloor,10);assert.equal(e.run.floor,9);assert.equal(e.getView().phase,'route');
+ e.enterDev();action(e,o=>o.id.startsWith('door-'));assert.equal(e.run.combat.id,'sovereign');
+ for(let n=0;n<50&&e.run.phase==='combat';n++){e.devRefill();e.devRoll(20);action(e,o=>o.id==='special'||o.id==='attack')}
+ assert.equal(e.run.phase,'victory');assert.equal(e.run.floor,10);e.exitDev();
+ assert.equal(e.run.maxFloor,10);assert.equal(e.run.floor,9);
+});
+test('New upper-floor encounters have floor-aware distinct boss and enemy pools',()=>{
+ const {e}=fresh({seed:445});e.enterDev();
+ const ids=new Set();
+ for(let floor=11;floor<=14;floor++)for(let n=0;n<20;n++){
+  const v=e.devJump(floor,'combat');ids.add(e.run.combat.id);
+  assert.equal(v.phase,'combat');assert(e.run.combat.maxHP>0);
+ }
+ assert(ids.size>=4,'new upper act enemy pool is too small');
+ for(const [floor,id] of [[5,'gravewarden'],[10,'astral-architect'],[15,'sovereign']]){
+  e.devJump(floor,'boss');assert.equal(e.run.combat.id,id);
+ }
+});
+test('Earned level-up specialization appears after loot and survives reload with correct combat stats',()=>{
+ const {e,store}=fresh({seed:1205});e.act(e.run.doors.find(d=>d.kind==='combat').id);
+ e.run.xp=89;e.run.combat.hp=1;
+ for(let n=0;n<12&&e.run.phase==='combat';n++)action(e,o=>o.id==='special'||o.id==='attack');
+ assert.equal(e.run.phase,'reward');assert(e.run.pendingPerks>=1);
+ action(e,o=>o.id==='reward-supplies');assert.equal(e.run.phase,'levelup');
+ const restored=new E(store),oldBonus=restored._attackBonus();assert.equal(restored.getView().phase,'levelup');
+ const selected=action(restored,o=>o.id==='perk-precision');assert.equal(restored._attackBonus(),oldBonus+1);
+ assert.equal(selected.run.perks.precision,1);assert(selected.perks.some(p=>p.id==='precision'&&p.rank===1));
+ const reloaded=new E(store);assert.equal(reloaded._attackBonus(),oldBonus+1);
+ assert.equal(reloaded.getView().items.weapon.stats.find(p=>p.label==='Attack roll').value,'d20 +'+(oldBonus+1));
+});
+test('Specialization rank limits and sandbox changes cannot affect real save',()=>{
+ const {e,store}=fresh();const before=store.snapshot();e.enterDev();
+ for(let n=0;n<2;n++){e.devJump(3,'levelup');const hp=e.run.maxHP;action(e,o=>o.id==='perk-fortitude');assert.equal(e.run.maxHP,hp+6);}
+ e.devJump(3,'levelup');assert(e.getView().options.find(o=>o.id==='perk-fortitude').disabled);
+ const hp=e.run.maxHP;e.act('perk-fortitude');assert.equal(e.run.maxHP,hp);assert.equal(e.run.phase,'levelup');
+ action(e,o=>o.id==='perk-mastery');assert.equal(e.run.maxUses,3);
+ e.exitDev();assert.equal(store.snapshot(),before);
+});
+test('Modern boss gates preview their real stats and adapt to chosen difficulty',()=>{
+ const {e}=fresh();e.enterDev();
+ for(const f of [5,10,15]){const v=e.devJump(f,'route'),door=v.options.find(o=>o.kind==='boss');assert(door?.enemyPreview);e.act(door.id);assert.equal(e.run.combat.hp,door.enemyPreview.hp);assert.equal(e.run.combat.ac,door.enemyPreview.ac);assert.equal(e.run.combat.attack,door.enemyPreview.attack)}
+ e.exitDev();
+});
+test('Campaign victory records final guardian, unlocks Ascendant, and does not duplicate meta',()=>{
+ const {e,store}=fresh({seed:992, difficulty:'ascendant'});assert.equal(e.run.difficulty,'normal','difficulty must be locked until victory');
+ // Set up the last gate to test the real (non-dev) completion and persistence path.
+ e.run.floor=14;e.run.defeatedBosses=['gravewarden','astral-architect'];e._route();action(e,o=>o.kind==='boss');
+ e.run.combat.hp=1;
+ for(let n=0;n<12&&e.run.phase==='combat';n++)action(e,o=>o.id==='special'||o.id==='attack');
+ assert.equal(e.run.phase,'victory');assert.equal(e.meta.campaignWins,1);assert.equal(e.meta.ascendantUnlocked,true);
+ assert.equal(e.getView().summary.bosses.length,3);assert.equal(e.getView().summary.ascendantUnlocked,true);
+ const snap=store.snapshot(),restored=new E(store);assert.equal(restored.meta.campaignWins,1);assert.equal(store.snapshot(),snap);
+ restored.newRun({...hunter,seed:992,difficulty:'ascendant'});assert.equal(restored.run.difficulty,'ascendant');
+ restored.enterDev();restored.devJump(15,'boss');const hard=clone(restored.run.combat);restored.exitDev();
+ const {e:base}=fresh({seed:992});base.enterDev();base.devJump(15,'boss');assert(hard.maxHP>base.run.combat.maxHP&&hard.attack>base.run.combat.attack);
 });
 console.log('\n'+passed+' passed, '+failed+' failed');process.exitCode=failed?1:0;

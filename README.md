@@ -1,7 +1,7 @@
 # The Ashen Spire
 An original D&D-inspired turn-based roguelite, independent of The Long Night campaign.
 
-Climb ten shifting floors, choose between combat, discoveries, rest and treasure, defeat the mid-climb guardian and final boss. Create your own character and build around relics, equipment and allies. Run and permanent unlocks are local to the browser, separate from The Long Night.
+Climb fifteen shifting floors across three acts, choose between combat, discoveries, rest and treasure, defeat three milestone guardians, and unlock the Ascendant challenge. Existing ten-floor expeditions can still finish their original campaign. Create your own character and build around relics, equipment and allies. Run and permanent unlocks are local to the browser, separate from The Long Night.
 
 ## Play locally
 No dependencies or build step. From the repository root:
@@ -45,3 +45,29 @@ The initial release contains 16 races, 8 classes, 20 relics, 12 branching narrat
 - Clearly telegraphed enemy actions with hit modifiers, damage ranges, dread effects, and guard guidance before committing to a turn.
 - Dice suspense: outcome-specific colors and effects are held until the roll is revealed.
 - Clearer selection and acquisition feedback, with the selected reward identified immediately.
+
+## v0.4 — The complete ascent
+
+New expeditions now span three acts, each ending in a guardian:
+
+| Act | Floors | Milestone |
+| --- | --- | --- |
+| The Buried Bastion | 1–5 | The Gravewarden |
+| The Gilded Mechanism | 6–10 | The Astral Architect |
+| The Hollow Crown | 11–15 | The Cinder Sovereign |
+
+- 20 distinct enemies, 21 branching narrative encounters, 28 relics, 10 equipment upgrades, plus the existing classes, races, pets, summons and companions.
+- Six in-run specialization paths with rank caps, meaningful gear comparisons and level-up choices after selecting combat spoils.
+- Room danger and reward previews, an act-based route tracker and an expedition summary. Non-final guardian victories restore some resources.
+- Beating the fifteen-floor campaign unlocks Ascendant difficulty for future expeditions. Depth milestones continue to unlock starter relics. Existing ten-floor saves remain ten-floor runs; start a fresh expedition for the new campaign.
+- Five original new panoramic environments, distinct new encounter and item artwork, and two original soundtrack cues for the final act and final boss.
+- The isolated developer sandbox can jump to all fifteen floors, test perks, force rolls and inspect items without mutating the real save.
+
+### Balance playtesting
+
+```sh
+node scripts/test-game.cjs
+node scripts/simulate-game.cjs 30
+```
+
+The second command runs 30 deterministic expeditions per class (240 total) against an automated heuristic. It uses actual RNG and no developer cheats and is a repeatable signal for tuning, not a prediction of player win rates. Real-world playtesting and subsequent balancing are expected.

@@ -1,0 +1,96 @@
+{
+  "run": {
+    "version": 1,
+    "id": "legacy-fixture",
+    "name": "Legacy Delver",
+    "race": "Human",
+    "class": "Fighter",
+    "background": "Delver",
+    "base": [
+      15,
+      14,
+      13,
+      12,
+      10,
+      8
+    ],
+    "stats": [
+      16,
+      15,
+      14,
+      13,
+      11,
+      9
+    ],
+    "abilityMethod": "array",
+    "level": 3,
+    "xp": 0,
+    "hp": 36,
+    "maxHP": 36,
+    "ac": 16,
+    "baseAC": 16,
+    "resolve": 10,
+    "maxResolve": 10,
+    "gold": 20,
+    "potions": 2,
+    "corruption": 0,
+    "floor": 9,
+    "maxFloor": 10,
+    "phase": "route",
+    "path": [],
+    "doors": [
+      {
+        "id": "door-10-0",
+        "kind": "boss",
+        "label": "The Cinder Sovereign",
+        "desc": "Milestone guardian · A crowned figure sits in the chamber at the tower’s height. An inverted furnace hangs from the rafters, feeding embers into its armor. As the Sovereign rises, the stairs below fall quiet. This is the last gate—your climb will end here.",
+        "art": "art/sovereign.webp",
+        "floor": 10,
+        "enemy": "sovereign"
+      }
+    ],
+    "relics": [
+      "ember-charm"
+    ],
+    "equipment": {
+      "weapon": null,
+      "armor": null
+    },
+    "pet": null,
+    "petHp": 0,
+    "companions": [],
+    "companionHp": {},
+    "combat": null,
+    "room": null,
+    "log": [
+      "Pre-v0.4 expedition fixture from the original 10-floor build."
+    ],
+    "seed": 12345,
+    "rng": 1831578158,
+    "outcome": null,
+    "uses": 2,
+    "maxUses": 2,
+    "rerollUsed": false,
+    "reviveUsed": false,
+    "finalized": false,
+    "endReason": null,
+    "runEssence": 0,
+    "roomsCleared": 0,
+    "shop": null,
+    "reward": null,
+    "eventId": null
+  },
+  "meta": {
+    "runs": 0,
+    "wins": 0,
+    "essence": 0,
+    "bestFloor": 0,
+    "unlockedRelics": [
+      "ember-charm",
+      "gambler-coin",
+      "guard-stone",
+      "pack-signet"
+    ],
+    "lastCompleted": null
+  }
+}

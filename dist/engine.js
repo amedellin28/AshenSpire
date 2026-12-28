@@ -11,12 +11,23 @@
   const terminal=phase=>phase==='victory'||phase==='defeat';
   const vals=obj=>Object.keys(obj||{});
   const item=(id,label,description='',tag='',disabled=false,extra={})=>({id,label,description,tag,disabled:!!disabled,...extra});
-  const defaults=()=>({runs:0,wins:0,essence:0,bestFloor:0,unlockedRelics:[],lastCompleted:null});
+  // Existing v1 expedition files retain their original 10-floor campaign.
+  const CAMPAIGN_FLOORS=15,LEGACY_FLOORS=10;
+  const PERKS={
+    precision:{name:'Precision',desc:'+1 to all your attack rolls. Makes your standard and class attacks more reliable.',maxRank:2},
+    power:{name:'Martial Power',desc:'+1 damage on every successful weapon or class attack.',maxRank:2},
+    fortitude:{name:'Iron Constitution',desc:'+6 maximum HP and restore 6 HP immediately.',maxRank:2},
+    armor:{name:'Armor Training',desc:'+1 base armor class. Enemies must beat the new armor class to hit you.',maxRank:2},
+    focus:{name:'Inner Focus',desc:'+2 maximum resolve and restore 2 resolve immediately.',maxRank:2},
+    mastery:{name:'Battle Mastery',desc:'+1 class ability use per encounter.',maxRank:1}
+  };
+  const defaults=()=>({runs:0,wins:0,campaignWins:0,ascendantWins:0,ascendantUnlocked:false,essence:0,bestFloor:0,unlockedRelics:[],lastCompleted:null});
   class SpireEngine {
     constructor(storage=globalThis.localStorage){
       this.storage=storage;this.devMode=false;this._devSnapshot=null;this._forced=null;
       this.meta={...defaults(),...(this._read(META_KEY)||{})};
-      this.meta.runs=whole(this.meta.runs,0,999999);this.meta.wins=whole(this.meta.wins,0,this.meta.runs);this.meta.bestFloor=whole(this.meta.bestFloor,0,10);this.meta.essence=whole(this.meta.essence,0,999999);
+      this.meta.runs=whole(this.meta.runs,0,999999);this.meta.wins=whole(this.meta.wins,0,this.meta.runs);this.meta.bestFloor=whole(this.meta.bestFloor,0,CAMPAIGN_FLOORS);this.meta.essence=whole(this.meta.essence,0,999999);
+      this.meta.campaignWins=whole(this.meta.campaignWins,0,this.meta.wins);this.meta.ascendantWins=whole(this.meta.ascendantWins,0,this.meta.campaignWins);this.meta.ascendantUnlocked=this.meta.campaignWins>0||this.meta.ascendantUnlocked===true;
       this._unlock();
       const old=this._read(RUN_KEY);
       this.run=this._valid(old)?old:null;
@@ -25,7 +36,7 @@
     }
     _read(key){try{return JSON.parse(this.storage?.getItem(key)||'null')}catch(_){return null}}
     _write(key,value){try{this.storage?.setItem(key,JSON.stringify(value));return true}catch(_){return false}}
-    _valid(r){return r&&r.version===1&&C()?.races[r.race]&&C()?.classes[r.class]&&C()?.backgrounds[r.background]&&Array.isArray(r.path)&&Array.isArray(r.base)&&r.base.length===6&&Array.isArray(r.relics)&&Array.isArray(r.doors)&&Array.isArray(r.companions)&&Array.isArray(r.stats)&&Array.isArray(r.log)&&r.maxFloor===10&&Number.isInteger(r.floor)&&r.floor>=0&&r.floor<=10&&Number.isFinite(r.hp)&&Number.isFinite(r.rng)&&['route','combat','event','merchant','rest','treasure','reward','victory','defeat'].includes(r.phase)&&(!['combat'].includes(r.phase)||r.combat&&C()?.enemies[r.combat.id])}
+    _valid(r){return r&&r.version===1&&C()?.races[r.race]&&C()?.classes[r.class]&&C()?.backgrounds[r.background]&&Array.isArray(r.path)&&Array.isArray(r.base)&&r.base.length===6&&Array.isArray(r.relics)&&Array.isArray(r.doors)&&Array.isArray(r.companions)&&Array.isArray(r.stats)&&Array.isArray(r.log)&&[LEGACY_FLOORS,CAMPAIGN_FLOORS].includes(r.maxFloor)&&Number.isInteger(r.floor)&&r.floor>=0&&r.floor<=r.maxFloor&&Number.isFinite(r.hp)&&Number.isFinite(r.rng)&&['route','combat','event','merchant','rest','treasure','reward','levelup','victory','defeat'].includes(r.phase)&&(!(r.phase==='levelup')||(r.maxFloor===CAMPAIGN_FLOORS&&Number.isInteger(r.pendingPerks)&&r.pendingPerks>0))&&(!['combat'].includes(r.phase)||r.combat&&C()?.enemies[r.combat.id])}
     _unlock(){
       const rel=C()?.relics||{};
       const list=Array.isArray(this.meta.unlockedRelics)?this.meta.unlockedRelics.filter(id=>rel[id]):[];
@@ -43,7 +54,7 @@
       const base=Array.isArray(config.base)&&config.base.length===6?config.base.map(n=>whole(n,3,18)):[15,14,13,12,10,8];
       const stats=base.map((n,i)=>n+(source.races[race].bonus[i]||0)),maxHP=Math.max(14,source.classes[cls].hp+3*mod(stats[2]));
       const seed=Number.isFinite(config.seed)?config.seed>>>0:((Date.now()^Math.floor(Math.random()*4294967296))>>>0);
-      this.run={version:1,id:String(seed)+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),name:String(config.name||'Wanderer').trim().slice(0,34)||'Wanderer',race,class:cls,background,base,stats,abilityMethod:String(config.abilityMethod||'array'),level:3,xp:0,hp:maxHP,maxHP,ac:source.classes[cls].ac,baseAC:source.classes[cls].ac,resolve:10,maxResolve:10,gold:20,potions:2,corruption:0,floor:0,maxFloor:10,phase:'route',path:[],doors:[],relics:[],equipment:{weapon:null,armor:null},pet:null,petHp:0,companions:[],companionHp:{},combat:null,room:null,log:[],seed,rng:seed||123456789,outcome:null,uses:2,maxUses:2,rerollUsed:false,reviveUsed:false,finalized:false,endReason:null,runEssence:0,roomsCleared:0};
+      this.run={version:1,id:String(seed)+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),name:String(config.name||'Wanderer').trim().slice(0,34)||'Wanderer',race,class:cls,background,base,stats,abilityMethod:String(config.abilityMethod||'array'),level:3,xp:0,hp:maxHP,maxHP,ac:source.classes[cls].ac,baseAC:source.classes[cls].ac,resolve:10,maxResolve:10,gold:20,potions:2,corruption:0,floor:0,maxFloor:CAMPAIGN_FLOORS,difficulty:config.difficulty==='ascendant'&&this.meta.ascendantUnlocked?'ascendant':'normal',perks:{},pendingPerks:0,defeatedBosses:[],newUnlocks:[],ascendantJustUnlocked:false,phase:'route',path:[],doors:[],relics:[],equipment:{weapon:null,armor:null},pet:null,petHp:0,companions:[],companionHp:{},combat:null,room:null,log:[],seed,rng:seed||123456789,outcome:null,uses:2,maxUses:2,rerollUsed:false,reviveUsed:false,finalized:false,endReason:null,runEssence:0,roomsCleared:0};
       this._forced=null;
       this._unlock();
       const start=this.meta.unlockedRelics.includes(config.startingRelic)?config.startingRelic:this.meta.unlockedRelics[0];
@@ -66,8 +77,9 @@
     _bonus(effect){return this._relics(effect).reduce((n,r)=>n+(Number(r.value)||0),0)}
     _gear(slot){return C().equipment[this.run.equipment[slot]]||{}}
     _strain(){const c=this.run.corruption;return c>=70?2:c>=40?1:0}
-    _attackBonus(){return this._stat(this._class().stat)+2+(this._gear('weapon').attack||0)+this._bonus('bonusAttack')-this._strain()}
-    _dmgBonus(){return this._bonus('bonusDamage')+this._bonus('cursePower')+(this._gear('weapon').damage||0)}
+    _perkRank(key){return whole(this.run?.perks?.[key],0,PERKS[key]?.maxRank||0)}
+    _attackBonus(){return this._stat(this._class().stat)+2+(this._gear('weapon').attack||0)+this._bonus('bonusAttack')+this._perkRank('precision')-this._strain()}
+    _dmgBonus(){return this._bonus('bonusDamage')+this._bonus('cursePower')+(this._gear('weapon').damage||0)+this._perkRank('power')}
     // A single item contract is shared by inventory, choices and acquisition feedback.
     // Derived numbers are previews only: these helpers never advance the run RNG.
     _itemInfo(kind,id,quantity){
@@ -132,8 +144,35 @@
     _gold(delta){this.run.gold=Math.max(0,Math.floor(this.run.gold+delta))}
     _corrupt(delta){const r=this.run,before=r.corruption;r.corruption=clamp(r.corruption+delta,0,100);if(delta>0&&r.corruption>before&&r.corruption>=70){this._resolve(-1);this._log('High corruption strains your resolve by 1.')}}
     _xp(amount){
-      const r=this.run;r.xp+=Math.max(0,amount);
-      while(r.level<8&&r.xp>=(r.level-2)*90){r.level++;r.maxHP+=5;r.hp=Math.min(r.maxHP,r.hp+5);this._log('Level '+r.level+'! Maximum HP increased by 5.')}
+      const r=this.run,modern=r.maxFloor===CAMPAIGN_FLOORS;r.xp+=Math.max(0,amount);
+      // Levels retain their immediate HP bonus; a specialization is chosen only after the room and its loot.
+      while(r.level<(modern?9:8)&&r.xp>=(r.level-2)*90){
+        r.level++;r.maxHP+=5;r.hp=Math.min(r.maxHP,r.hp+5);
+        if(modern)r.pendingPerks=(r.pendingPerks||0)+1;
+        this._log('Level '+r.level+'! Maximum HP increased by 5.'+(modern?' Choose a specialization after this room.':''));
+      }
+    }
+    _perkOptions(){
+      return Object.entries(PERKS).map(([id,p])=>{
+        const rank=this._perkRank(id),disabled=rank>=p.maxRank;
+        return item('perk-'+id,p.name,p.desc+' '+(disabled?'Maximum rank reached.':'Rank '+(rank+1)+' of '+p.maxRank+'.'),'Specialization · '+(disabled?'Maxed':'Rank '+(rank+1)),disabled,{perk:{id,name:p.name,desc:p.desc,rank,maxRank:p.maxRank}});
+      });
+    }
+    _perkAct(id){
+      const r=this.run,key=id.slice(5),p=PERKS[key];if(!p||!r.pendingPerks||this._perkRank(key)>=p.maxRank)return null;
+      r.perks=r.perks||{};r.perks[key]=this._perkRank(key)+1;r.pendingPerks--;
+      switch(key){
+        case 'fortitude':r.maxHP+=6;this._hp(6);break;
+        case 'armor':r.baseAC++;r.ac=r.baseAC+(this._gear('armor').ac||0);break;
+        case 'focus':r.maxResolve+=2;this._resolve(2);break;
+        case 'mastery':r.maxUses++;r.uses=Math.min(r.maxUses,r.uses+1);break;
+      }
+      this._log('Specialization: '+p.name+' rank '+r.perks[key]+'.');
+      const result=this._result('success','SPECIALIZATION LEARNED',p.name+' rank '+r.perks[key]+'. '+p.desc);
+      this._route();return result;
+    }
+    _perkView(){
+      return Object.entries(PERKS).map(([id,p])=>({id,name:p.name,desc:p.desc,rank:this._perkRank(id),maxRank:p.maxRank})).filter(p=>p.rank>0);
     }
     _addRelic(id){
       const r=this.run,rel=C().relics[id];if(!rel||r.relics.includes(id))return false;
@@ -150,29 +189,68 @@
     _companion(id){const p=C().companions[id],r=this.run;if(!p)return false;if(r.companions.includes(id)){r.companionHp[id]=p.hp;return true}if(r.companions.length>=2){this._log('You already have two companions.');return false}r.companions.push(id);r.companionHp[id]=p.hp;this._log(p.name+' joins your expedition.');return true}
     _healAllies(amount=Infinity){const r=this.run;if(r.pet)r.petHp=Math.min(C().pets[r.pet].hp,(r.petHp||0)+amount);for(const id of r.companions)r.companionHp[id]=Math.min(C().companions[id].hp,(r.companionHp[id]||0)+amount)}
     _roomType(kind){return C().roomTypes[kind]||{label:kind,desc:'An uncharted chamber awaits.',art:'art/crypts.webp'}}
+    _milestones(){return this.run?.maxFloor===LEGACY_FLOORS?[5,10]:[5,10,15]}
+    _campaign(){
+      const r=this.run,maxFloor=r?.maxFloor||CAMPAIGN_FLOORS,milestones=this._milestones();
+      const floor=whole(r?.phase==='route'?(r.floor+1):(r?.floor||1),1,maxFloor),act=Math.min(milestones.length,Math.ceil(floor/5));
+      const configured=C()?.acts?.[act-1];
+      const names=['The Buried Bastion','The Gilded Mechanism','The Hollow Crown'];
+      return {act,actName:maxFloor===LEGACY_FLOORS&&act===2?'The Upper Spire':configured?.name||names[act-1],actCount:milestones.length,startFloor:(act-1)*5+1,endFloor:milestones[act-1],milestones,maxFloor,difficulty:r?.difficulty||'normal',difficultyName:r?.difficulty==='ascendant'?'Ascendant':'Normal'};
+    }
     _enemy(kind,floor){
-      const data=C().enemies;if(kind==='boss')return floor>=10?'sovereign':'gravewarden';
-      let pool=vals(data).filter(id=>data[id].kind===(kind==='elite'?'elite':'normal')&&floor>=(data[id].minFloor||1)&&floor<=(data[id].maxFloor||10));
-      if(!pool.length)pool=vals(data).filter(id=>data[id].kind===(kind==='elite'?'elite':'normal'));
-      if(!pool.length)pool=vals(data).filter(id=>data[id].kind==='normal');return this._pick(pool);
+      const data=C().enemies,legacy=this.run.maxFloor===LEGACY_FLOORS;
+      if(kind==='boss'){
+        if(floor>=this.run.maxFloor)return 'sovereign';
+        if(floor>=10)return legacy?'sovereign':(data['astral-architect']?'astral-architect':'sovereign');
+        return 'gravewarden';
+      }
+      const type=kind==='elite'?'elite':'normal';
+      let pool=vals(data).filter(id=>data[id].kind===type&&floor>=(data[id].minFloor||1)&&floor<=(data[id].maxFloor||CAMPAIGN_FLOORS));
+      if(!pool.length)pool=vals(data).filter(id=>data[id].kind===type&&(!legacy||data[id].minFloor<=LEGACY_FLOORS));
+      if(!pool.length)pool=vals(data).filter(id=>data[id].kind==='normal');
+      // Prefer creatures this run has not encountered, but never eliminate an otherwise valid encounter.
+      if(!legacy){const unseen=pool.filter(id=>!this.run.path.some(p=>p.enemy===id||p.label?.includes(data[id].name)));if(unseen.length)pool=unseen;}
+      return this._pick(pool);
+    }
+    _enemyStats(id,floor){
+      const e=C().enemies[id],r=this.run,legacy=r.maxFloor===LEGACY_FLOORS,growth=e.kind==='boss'?0:Math.max(0,floor-e.minFloor);
+      const base=legacy&&id==='sovereign'?{hp:112,ac:16,attack:8,die:10}:e;
+      // Act I is survivable with a fresh build. Later guardians challenge accumulated gear and perks.
+      const finalBonus=!legacy&&id==='sovereign'&&floor>=r.maxFloor?{hp:44,ac:2,attack:2}:!legacy&&id==='astral-architect'?{hp:18,ac:1,attack:1}:!legacy&&id==='gravewarden'?{hp:-12,ac:0,attack:-1}:{hp:0,ac:0,attack:0};
+      return {hp:Math.ceil((base.hp+growth*2+finalBonus.hp)*(r.difficulty==='ascendant'?1.2:1)),ac:base.ac+Math.floor(growth/4)+finalBonus.ac+(r.difficulty==='ascendant'?1:0),attack:base.attack+Math.floor(growth/3)+finalBonus.attack+(r.difficulty==='ascendant'?1:0),die:base.die};
+    }
+    _doorInfo(kind){
+      return ({
+        combat:{risk:'Moderate',rewardHint:'Victory grants gold, XP and a choice of spoils.'},
+        elite:{risk:'High',rewardHint:'Greater gold and XP; up to two relic offers and gear.'},
+        boss:{risk:'Extreme',rewardHint:'Defeat the milestone guardian to advance; non-final wins restore resources and grant spoils.'},
+        event:{risk:'Unknown',rewardHint:'A narrative choice or ability check with uncertain outcomes.'},
+        merchant:{risk:'Low',rewardHint:'Spend gold on equipment, supplies, relics or allies.'},
+        rest:{risk:'Low',rewardHint:'Choose recovery, meditation or a healing draught.'},
+        treasure:{risk:'Low',rewardHint:'Choose a relic, equipment, supplies or gold without combat.'}
+      })[kind]||{risk:'Unknown',rewardHint:'Explore to discover its rewards.'};
     }
     _door(kind,floor,index){
-      const conf=this._roomType(kind),door={id:'door-'+floor+'-'+index,kind,label:conf.label,desc:conf.desc,art:conf.art,floor};
+      const conf=this._roomType(kind),door={id:'door-'+floor+'-'+index,kind,label:conf.label,desc:conf.desc,art:conf.art,floor,...this._doorInfo(kind)};
       if(['combat','elite','boss'].includes(kind)){
         const id=this._enemy(kind,floor),e=C().enemies[id];door.enemy=id;
-        if(e){door.label=kind==='boss'?e.name:conf.label+' · '+e.name;door.desc=(kind==='boss'?'Milestone guardian · ':'')+e.desc;door.art=e.art||conf.art}
+        if(e){door.label=kind==='boss'?e.name:conf.label+' · '+e.name;door.desc=(kind==='boss'?'Milestone guardian · ':'')+this._enemyDescription(id);door.art=e.art||conf.art;door.enemyPreview=this._enemyStats(id,floor)}
       }
       return door;
     }
     _route(){
       const r=this.run;r.combat=null;r.room=null;r.phase='route';r.uses=r.maxUses;r.rerollUsed=false;r.shop=null;r.reward=null;r.eventId=null;
-      const next=r.floor+1;if(next>10){this._finish('victory','You have conquered the Ashen Spire.');return}
+      const next=r.floor+1;if(next>r.maxFloor){this._finish('victory','You have conquered the Ashen Spire.');return}
+      if(r.maxFloor===CAMPAIGN_FLOORS&&r.pendingPerks>0&&this._perkOptions().some(o=>!o.disabled)){
+        r.phase='levelup';r.doors=[];return;
+      }
       let kinds;
-      if(next===5||next===10)kinds=['boss'];
+      if(this._milestones().includes(next))kinds=['boss'];
       else if(next===1)kinds=['combat','event','treasure'];
       else{
-        const danger=this._pick(next>=3?['combat','combat','elite']:['combat','combat','event']);
-        const refuge=this._pick(next%3===0?['merchant','rest','treasure','rest']:['event','treasure','rest','merchant']);
+        const danger=this._pick(next>=11?['combat','elite','elite']:next>=3?['combat','combat','elite']:['combat','combat','event']);
+        // Every modern act finishes with an optional sanctuary before its milestone guardian.
+        const refuge=r.maxFloor===CAMPAIGN_FLOORS&&next%5===4?'rest':this._pick(next%3===0?['merchant','rest','treasure','rest']:['event','treasure','rest','merchant']);
         const remaining=(next>=6?['combat','combat','elite','event','merchant','rest','treasure']:['combat','event','merchant','rest','treasure',...(next>=3?['elite']:[])]).filter(x=>x!==danger&&x!==refuge);
         kinds=[danger,refuge,this._pick(remaining)].filter(Boolean);
         // Shuffle physical door order; previews remain consistent for save/continue.
@@ -181,27 +259,34 @@
       r.doors=kinds.map((kind,i)=>this._door(kind,next,i));
     }
     _enterRoom(door){
-      const r=this.run;r.floor=door.floor;r.room=clone(door);r.path.push({floor:r.floor,kind:door.kind,label:door.label});r.doors=[];r.rerollUsed=false;
+      const r=this.run;r.floor=door.floor;r.room=clone(door);r.path.push({floor:r.floor,kind:door.kind,label:door.label,...(door.enemy?{enemy:door.enemy}:{})});r.doors=[];r.rerollUsed=false;
       this._log('Floor '+r.floor+': '+door.label+'.');
       if(['combat','elite','boss'].includes(door.kind)){this._combat(door.enemy||this._enemy(door.kind,r.floor));return}
       r.phase=door.kind;
       if(door.kind==='event'){
-        const unseen=C().events.filter(e=>!r.path.some(p=>p.eventId===e.id)),event=this._pick(unseen.length?unseen:C().events);
+        const eligible=C().events.filter(e=>r.floor>=(e.minFloor||1)&&r.floor<=(e.maxFloor||CAMPAIGN_FLOORS));
+        const pool=eligible.length?eligible:C().events,unseen=pool.filter(e=>!r.path.some(p=>p.eventId===e.id)),event=this._pick(unseen.length?unseen:pool);
         r.eventId=event?.id||null;if(event){r.path[r.path.length-1].eventId=event.id;r.path[r.path.length-1].label=event.title;r.room.label=event.title;r.room.art=event.art}
       }else if(door.kind==='merchant')this._shop();
       else if(door.kind==='treasure')this._prepareReward('treasure');
     }
+    _enemyDescription(id){
+      if(this.run.maxFloor===LEGACY_FLOORS&&id==='sovereign')return 'A crowned figure sits in the chamber at the tower’s height. An inverted furnace hangs from the rafters, feeding embers into its armor. As the Sovereign rises, the stairs below fall quiet. This is the last gate—your climb will end here.';
+      return C().enemies[id]?.desc||'A dangerous creature guards the next chamber.';
+    }
     _combat(id){
       const e=C().enemies[id]||C().enemies[vals(C().enemies)[0]],r=this.run;r.phase='combat';r.uses=r.maxUses;r.rerollUsed=false;
       id=C().enemies[id]?id:vals(C().enemies)[0];
-      const growth=e.kind==='boss'?0:Math.max(0,r.floor-e.minFloor),hp=e.hp+growth*2,ac=e.ac+Math.floor(growth/4),attack=e.attack+Math.floor(growth/3);
-      r.combat={id,name:e.name,hp,maxHP:hp,ac,attack,die:e.die,turn:1,intent:'',intentKey:'strike',kind:e.kind,summon:null,summoned:false,guarding:false,rerollUsed:false};
+      const {hp,ac,attack,die}=this._enemyStats(id,r.floor);
+      r.combat={id,name:e.name,hp,maxHP:hp,ac,attack,die,turn:1,intent:'',intentKey:'strike',kind:e.kind,summon:null,summoned:false,guarding:false,rerollUsed:false};
       this._intent();this._log(e.name+' bars your passage.');
     }
     _intent(){
       const r=this.run,b=r.combat;if(!b)return;
       const boss=b.kind==='boss',elite=b.kind==='elite',enraged=boss&&b.hp<=b.maxHP/2;
-      const pattern=enraged?['heavy','dread','heavy','strike']:boss?['strike','heavy','dread','heavy']:elite?['strike','heavy','strike','dread']:['strike','heavy','dread'];
+      const basePattern=enraged?['heavy','dread','heavy','strike']:boss?['strike','heavy','dread','heavy']:elite?['strike','heavy','strike','dread']:['strike','heavy','dread'];
+      const e=C().enemies[b.id],custom=r.maxFloor===CAMPAIGN_FLOORS?(enraged?e.enragedPattern:e.pattern):null;
+      const pattern=Array.isArray(custom)&&custom.length&&custom.every(x=>['strike','heavy','dread'].includes(x))?custom:basePattern;
       const key=pattern[(b.turn-1)%pattern.length];b.intentKey=key;
       // Persist the exact advertised intent; crossing the phase threshold mid-turn does not alter it.
       const attack=b.attack+(key==='heavy'?1:0)+(enraged?1:0),bonus=2+(key==='heavy'?3:0)+(enraged?2:0);
@@ -264,10 +349,11 @@
       const result={tone,title,story,changes:[]};if(roll)Object.assign(result,{roll:roll.roll,modifier:roll.modifier,total:roll.total,target:roll.target,targetLabel:roll.targetLabel,forced:roll.forced,override:roll.override,reroll:roll.reroll,rule:roll.rule,naturalRule:roll.rule,passed:roll.ok});
       return result;
     }
-    _before(){const r=this.run;return {hp:r.hp,maxHP:r.maxHP,resolve:r.resolve,gold:r.gold,potions:r.potions,corruption:r.corruption,xp:r.xp,level:r.level,ac:r.ac,uses:r.uses,pet:r.pet,petHp:r.petHp,companionHp:{...r.companionHp},companions:r.companions.length,relics:r.relics.length,enemy:r.combat?.id,enemyHP:r.combat?.hp,enemyName:r.combat?.name,summon:r.combat?.summon?.name,summonHp:r.combat?.summon?.hp}}
+    _before(){const r=this.run;return {hp:r.hp,maxHP:r.maxHP,resolve:r.resolve,maxResolve:r.maxResolve,gold:r.gold,potions:r.potions,corruption:r.corruption,xp:r.xp,level:r.level,ac:r.ac,uses:r.uses,maxUses:r.maxUses,attackBonus:this._attackBonus(),damageBonus:this._dmgBonus(),pet:r.pet,petHp:r.petHp,companionHp:{...r.companionHp},companions:r.companions.length,relics:r.relics.length,enemy:r.combat?.id,enemyHP:r.combat?.hp,enemyName:r.combat?.name,summon:r.combat?.summon?.name,summonHp:r.combat?.summon?.hp}}
     _changes(before,killed){
-      const r=this.run,fields=[['hp','HP'],['maxHP','Max HP'],['resolve','Resolve'],['gold','Gold'],['potions','Draughts'],['corruption','Corruption'],['xp','XP'],['level','Level'],['ac','Armor'],['uses','Ability uses'],['companions','Companions'],['relics','Relics']],out=[];
+      const r=this.run,fields=[['hp','HP'],['maxHP','Max HP'],['resolve','Resolve'],['maxResolve','Max resolve'],['gold','Gold'],['potions','Draughts'],['corruption','Corruption'],['xp','XP'],['level','Level'],['ac','Armor'],['uses','Ability uses'],['maxUses','Max ability uses'],['companions','Companions'],['relics','Relics']],out=[];
       for(const [k,label] of fields){let now=Array.isArray(r[k])?r[k].length:r[k],diff=now-before[k];if(Number.isFinite(diff)&&diff!==0)out.push({label,value:signed(diff),tone:(k==='corruption'?diff<0:diff>0)?'gain':'loss'})}
+      for(const [label,value] of [['Attack bonus',this._attackBonus()-before.attackBonus],['Damage bonus',this._dmgBonus()-before.damageBonus]])if(Number.isFinite(value)&&value!==0)out.push({label,value:signed(value),tone:value>0?'gain':'loss'});
       if(before.enemy){const hp=r.combat?.id===before.enemy?r.combat.hp:killed===before.enemy?0:null;if(hp!==null&&Number.isFinite(before.enemyHP)&&hp!==before.enemyHP)out.unshift({label:before.enemyName+' HP',value:signed(hp-before.enemyHP),tone:hp<before.enemyHP?'gain':'loss'})}
       if(r.pet===before.pet&&r.pet){const n=r.petHp-before.petHp;if(n)out.push({label:C().pets[r.pet].name+' HP',value:signed(n),tone:n>0?'gain':'loss'})}
       for(const id of r.companions)if(id in before.companionHp){const n=(r.companionHp[id]||0)-before.companionHp[id];if(n)out.push({label:C().companions[id].name+' HP',value:signed(n),tone:n>0?'gain':'loss'})}
@@ -336,10 +422,12 @@
       if(this._bonus('cursePower')>0)this._corrupt(3);
       this._log(enemy+' falls. You earn '+gold+' gold and experience.');
       let story=result.story+' '+enemy+' falls. You earn '+gold+' gold and experience.';
-      if(kind==='boss'&&r.floor>=10){this._finish('victory',enemy+' falls. The tower bows to your will.');return {...result,tone:'victory',title:'SPIRE CONQUERED',story:story+' '+r.endReason}}
       if(kind==='boss'){
-        const heal=Math.ceil(r.maxHP*.3);this._hp(heal);this._resolve(3);this._corrupt(-10);r.potions+=1;this._healAllies(6);
-        story+=' A healing ember restores you before the climb continues.';
+        r.defeatedBosses=r.defeatedBosses||[];if(!r.defeatedBosses.includes(b.id))r.defeatedBosses.push(b.id);
+        if(r.floor>=r.maxFloor){this._finish('victory',enemy+' falls. The tower bows to your will.');return {...result,tone:'victory',title:'SPIRE CONQUERED',story:story+' '+r.endReason}}
+        const modern=r.maxFloor===CAMPAIGN_FLOORS,heal=Math.ceil(r.maxHP*(modern?.4:.3));
+        this._hp(heal);this._resolve(modern?4:3);this._corrupt(modern?-14:-10);r.potions+=1;this._healAllies(modern?8:6);
+        story+=' You break the guardian’s seal and a healing ember restores you before the next act.';
       }
       this._prepareReward(kind);return {...result,tone:'victory',title:kind==='boss'?'MILESTONE BOSS DEFEATED':'ENCOUNTER WON',story};
     }
@@ -378,15 +466,19 @@
       if(r.hp<=0){this._finish('defeat','You fall to '+b.name+'.');return {...result,tone:'failure',title:'EXPEDITION ENDED',story:result.story+' '+r.endReason}}
       return result;
     }
-    _relicOffer(n=1){
+    _relicOffer(n=1,rare=false){
       const r=this.run,rel=C().relics,pool=vals(rel).filter(id=>!r.relics.includes(id)&&(!rel[id].minFloor||rel[id].minFloor<=r.floor)&&(!['legendary','Legendary'].includes(rel[id].rarity)||r.floor>=5));
+      if(rare&&n>0&&r.maxFloor===CAMPAIGN_FLOORS){
+        const rarePool=pool.filter(id=>/rare|legendary/i.test(rel[id].rarity));
+        const first=this._pick(rarePool);if(first)return [first,...this._sample(pool.filter(id=>id!==first),n-1)];
+      }
       return this._sample(pool,n);
     }
-    _equipmentOffer(n=1){const pool=vals(C().equipment).filter(id=>!Object.values(this.run.equipment).includes(id));return this._sample(pool,n)}
+    _equipmentOffer(n=1){const r=this.run,pool=vals(C().equipment).filter(id=>!Object.values(r.equipment).includes(id)&&(!C().equipment[id].minFloor||C().equipment[id].minFloor<=r.floor));return this._sample(pool,n)}
     _prepareReward(kind){
       const r=this.run;let picks=[];
       const relicN=['elite','boss','treasure'].includes(kind)?2:(this._rng()<0.72?1:0);
-      for(const id of this._relicOffer(relicN))picks.push({id:'reward-relic-'+id,kind:'relic',key:id});
+      for(const id of this._relicOffer(relicN,kind==='boss'))picks.push({id:'reward-relic-'+id,kind:'relic',key:id});
       for(const id of this._equipmentOffer(kind==='treasure'?2:1))picks.push({id:'reward-gear-'+id,kind:'gear',key:id});
       picks.push({id:'reward-supplies',kind:'supplies',key:'supplies'});
       if(kind==='normal'||kind==='treasure')picks.push({id:'reward-gold',kind:'gold',key:'gold'});
@@ -477,31 +569,46 @@
     _finish(phase,reason){
       const r=this.run;if(!r)return;
       r.phase=phase;r.endReason=reason;r.combat=null;r.doors=[];r.room=null;
+      if(r.maxFloor===CAMPAIGN_FLOORS)r.pendingPerks=0;
       if(!r.finalized){
-        const earned=Math.max(0,r.floor*2+(phase==='victory'?12:0));r.runEssence=earned;r.finalized=true;
+        const modern=r.maxFloor===CAMPAIGN_FLOORS,victory=phase==='victory',earned=Math.ceil(Math.max(0,r.floor*2+(victory?(modern?18:12):0))*(r.difficulty==='ascendant'?1.25:1));
+        r.runEssence=earned;r.finalized=true;r.newUnlocks=[];r.ascendantJustUnlocked=false;
         if(this.meta.lastCompleted!==r.id){
-          this.meta.runs++;if(phase==='victory')this.meta.wins++;this.meta.bestFloor=Math.max(this.meta.bestFloor,r.floor);this.meta.essence+=earned;this.meta.lastCompleted=r.id;this._unlock();
+          const previousUnlocks=[...this.meta.unlockedRelics],alreadyAscendant=this.meta.ascendantUnlocked;
+          this.meta.runs++;if(victory){this.meta.wins++;if(modern){this.meta.campaignWins++;this.meta.ascendantUnlocked=true;if(r.difficulty==='ascendant')this.meta.ascendantWins++;}}
+          this.meta.bestFloor=Math.max(this.meta.bestFloor,r.floor);this.meta.essence+=earned;this.meta.lastCompleted=r.id;this._unlock();
+          r.newUnlocks=this.meta.unlockedRelics.filter(id=>!previousUnlocks.includes(id));r.ascendantJustUnlocked=!alreadyAscendant&&this.meta.ascendantUnlocked;
         }
-        this._log(reason+' You carry '+earned+' essence into future expeditions.');
+        this._log(reason+' You carry '+earned+' essence into future expeditions.'+(r.ascendantJustUnlocked?' Ascendant difficulty is now unlocked.':''));
       }
     }
     abandon(){
       if(!this.run||terminal(this.run.phase))return this.getView();
       this._finish('defeat','You withdraw from the tower.');this.run.outcome=this._result('failure','EXPEDITION ABANDONED',this.run.endReason);this.save();return this.getView();
     }
+    _summary(){
+      const r=this.run;if(!r||!terminal(r.phase))return null;
+      let defeated=[...(r.defeatedBosses||[])];
+      // Historic 10-floor saves predate explicit boss tracking. Floors beyond a gate prove it was passed.
+      if(r.maxFloor===LEGACY_FLOORS){
+        if(r.floor>5&&!defeated.includes('gravewarden'))defeated.unshift('gravewarden');
+        if(r.phase==='victory'&&!defeated.includes('sovereign'))defeated.push('sovereign');
+      }
+      return {reachedFloor:r.floor,maxFloor:r.maxFloor,level:r.level,roomsCleared:r.roomsCleared||0,bosses:defeated.map(id=>({id,name:C().enemies[id]?.name||id})),essence:r.runEssence||0,relicCount:r.relics.length,newUnlocks:[...(r.newUnlocks||[])],ascendantUnlocked:!!r.ascendantJustUnlocked,difficulty:r.difficulty||'normal',victory:r.phase==='victory'};
+    }
     getView(){
-      const r=this.run,m=this.meta,base={run:r,meta:m,devMode:this.devMode,result:r?.outcome||null,items:r?this._inventory():null,intent:r?.phase==='combat'?this._intentView():null};
+      const r=this.run,m=this.meta,base={run:r,meta:m,devMode:this.devMode,result:r?.outcome||null,items:r?this._inventory():null,intent:r?.phase==='combat'?this._intentView():null,campaign:this._campaign(),perks:r?this._perkView():[],summary:this._summary()};
       if(!r)return {...base,phase:'title',title:'The Ashen Spire',subtitle:'An expedition beyond the known world',story:'Choose a new expedition to enter the tower.',art:'art/spire.webp',options:[]};
       const phase=r.phase;
       let title='',subtitle='Floor '+r.floor+' / '+r.maxFloor,story='',art='art/crypts.webp',options=[];
       if(phase==='route'){
-        const next=r.floor+1;title=next===5||next===10?'Milestone gate':'Choose your passage';subtitle='Next floor '+next+' / '+r.maxFloor;
-        story=next===5?'A guardian waits beyond this gate. Your route below has prepared you for the trial.':next===10?'The summit lies beyond the blackened gate. Only the final guardian stands between you and victory.':'The tower shifts. Each doorway leads to a distinct risk, opportunity, or reward. Choose your next chamber.';
+        const next=r.floor+1,milestone=this._milestones().includes(next);title=milestone?'Milestone gate':'Choose your passage';subtitle='Next floor '+next+' / '+r.maxFloor+' · '+base.campaign.actName;
+        story=next===r.maxFloor?'The summit lies beyond the blackened gate. Only the final guardian stands between you and victory.':milestone?'A guardian seals the way into the next act. Your route below has prepared you for this trial.':next===6||next===11?'The guardian’s seal is broken. The architecture and dangers of '+base.campaign.actName+' await you.':'The tower shifts. Each doorway leads to a distinct risk, opportunity, or reward. Choose your next chamber.';
         art=next>=6?'art/forge.webp':'art/crypts.webp';
-        options=r.doors.map(d=>item(d.id,d.label,d.desc,this._roomType(d.kind).label,false,{kind:d.kind,art:d.art,floor:d.floor}));
+        options=r.doors.map(d=>item(d.id,d.label,d.desc,this._roomType(d.kind).label,false,{kind:d.kind,art:d.art,floor:d.floor,risk:d.risk||this._doorInfo(d.kind).risk,rewardHint:d.rewardHint||this._doorInfo(d.kind).rewardHint,...(d.enemy&&C().enemies[d.enemy]?{enemyPreview:this._enemyStats(d.enemy,d.floor)}:{})}));
         if(r.potions>0&&r.hp>0&&r.hp<r.maxHP)options.push(item('road-potion','Drink healing draught','Restore 6–11 HP before entering the next chamber.','Draught',false,{item:base.items.draught,art:base.items.draught.art}));
       }else if(phase==='combat'){
-        const b=r.combat,e=C().enemies[b.id],k=this._class();title=e.name;story=e.desc;art=e.art||'art/crypts.webp';subtitle='Floor '+r.floor+' / 10 · Round '+b.turn+(b.kind==='boss'?' · Boss':b.kind==='elite'?' · Elite':'');
+        const b=r.combat,e=C().enemies[b.id],k=this._class();title=e.name;story=this._enemyDescription(b.id);art=e.art||'art/crypts.webp';subtitle='Floor '+r.floor+' / '+r.maxFloor+' · Round '+b.turn+(b.kind==='boss'?' · Boss':b.kind==='elite'?' · Elite':'');
         const weapon=this._gear('weapon');
         options=[
           item('attack','Attack with '+(weapon.name||k.weapon),'D20 '+signed(this._attackBonus())+' to hit · 1d8 '+signed(Math.max(1,this._stat(k.stat))+this._dmgBonus())+' damage.','Attack',false,{roll:true,item:base.items.weapon}),
@@ -518,8 +625,10 @@
         title='The Wandering Bazaar';story='An itinerant trader watches you from behind a brazier. Spend gold on equipment, companions, supplies, or mysterious relics before the road rises again.';art='art/bazaar.webp';options=this._shopOptions();
       }else if(phase==='rest'){
         title='A sanctioned refuge';story='A rune-bound hearth burns without smoke. Recover your strength, meditate, or gather supplies. The sanctuary allows only one respite before its wards fade.';art='art/sanctuary.webp';options=[item('rest-heal','Rest at the ember','Restore 35% of max HP, 2 resolve, reduce corruption by 6 and mend allies.','Rest'),item('rest-meditate','Meditate','Restore 6 resolve, reduce corruption by 18 and heal allies slightly.','Resolve'),item('rest-supplies','Gather healing herbs','Gain 1 draught and heal allies slightly.','Supplies',false,{item:base.items.draught,art:base.items.draught.art}),item('continue','Press onward','Leave the refuge undisturbed.','Leave')];
+      }else if(phase==='levelup'){
+        title='Level up · Choose a path';story='Your victories have forged experience into strength. Choose a lasting specialization for this expedition. '+r.pendingPerks+' choice'+(r.pendingPerks===1?'':'s')+' remaining.';art='art/sanctuary.webp';subtitle='Level '+r.level+' · '+r.pendingPerks+' specialization'+(r.pendingPerks===1?'':'s')+' awaiting selection';options=this._perkOptions();
       }else if(terminal(phase)){
-        title=phase==='victory'?'The tower has fallen':'The flame goes out';story=(r.endReason||'Your expedition has ended.')+' You earned '+r.runEssence+' essence. New starting relics unlock at depth milestones.';art=phase==='victory'?'art/spire.webp':'art/crypts.webp';subtitle='Reached floor '+r.floor+' / '+r.maxFloor;options=[];
+        title=phase==='victory'?'The tower has fallen':'The flame goes out';story=(r.endReason||'Your expedition has ended.')+' You earned '+r.runEssence+' essence. New starting relics unlock at depth milestones.'+(r.ascendantJustUnlocked?' Ascendant difficulty unlocked.':'');art=phase==='victory'?'art/spire.webp':'art/crypts.webp';subtitle='Reached floor '+r.floor+' / '+r.maxFloor;options=[];
       }
       return {...base,phase,title,subtitle,story,art,options};
     }
@@ -535,9 +644,10 @@
       else if(r.phase==='reward'||r.phase==='treasure')result=this._rewardAct(id);
       else if(r.phase==='merchant')result=this._shopAct(id);
       else if(r.phase==='rest')result=this._restAct(id);
+      else if(r.phase==='levelup')result=this._perkAct(id);
       if(result){
         result.changes=this._changes(before,this._killed);
-        result.selection={id:opt.id,label:opt.label,description:opt.description,tag:opt.tag,...(opt.art?{art:opt.art}:{}),...(opt.item?{item:opt.item}:{})};
+        result.selection={id:opt.id,label:opt.label,description:opt.description,tag:opt.tag,...(opt.art?{art:opt.art}:{}),...(opt.item?{item:opt.item}:{}),...(opt.perk?{perk:opt.perk}:{})};
         result.acquired=this._acquisitions(itemBefore,phase,opt);
         r.outcome=result;this._log(result.title+': '+result.story);
       }
@@ -555,10 +665,14 @@
       const snap=this._devSnapshot;this.run=snap.run;this.meta=snap.meta;this._forced=null;this._devSnapshot=null;this.devMode=false;return this.getView();
     }
     devJump(floor,kind='route'){
-      if(!this.devMode)return this.getView();floor=whole(floor,1,10);
+      if(!this.devMode)return this.getView();floor=whole(floor,1,CAMPAIGN_FLOORS);
       if(!this.run||terminal(this.run.phase))this.newRun({name:'Test Wanderer'});
-      const r=this.run;if(r.hp<=0)this.devRefill();r.floor=floor-1;r.path=r.path.filter(p=>p.floor<floor);r.outcome=null;
+      const r=this.run;
+      // A sandbox can test the expanded content from any legacy save, with no persistent migration.
+      if(r.maxFloor===LEGACY_FLOORS&&(floor>LEGACY_FLOORS||kind==='levelup')){r.maxFloor=CAMPAIGN_FLOORS;r.difficulty='normal';r.perks={};r.pendingPerks=0;r.defeatedBosses=[];}
+      if(r.hp<=0)this.devRefill();r.floor=floor-1;r.path=r.path.filter(p=>p.floor<floor);r.outcome=null;r.pendingPerks=0;
       if(kind==='route'){this._route();return this.getView()}
+      if(kind==='levelup'){r.floor=Math.min(floor,r.maxFloor-1);r.pendingPerks=1;this._route();return this.getView()}
       if(!['combat','elite','boss','event','merchant','rest','treasure','reward'].includes(kind))kind='combat';
       if(kind==='reward'){r.floor=floor;r.room=null;r.combat=null;this._prepareReward('elite');return this.getView()}
       this._enterRoom(this._door(kind,floor,0));return this.getView();
