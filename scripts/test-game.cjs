@@ -131,4 +131,69 @@ test('Enemy feedback persists intact when a normal combat save is reloaded',()=>
  assert(v.result.enemyAction&&v.result.playerAction);const restored=new E(store);
  assert.deepEqual(clone(restored.getView().result),clone(v.result));
 });
+test('Every relic, gear piece, starter weapon, armor and supply has distinct artwork',()=>{
+ const ids=[...Object.keys(C.relics),...Object.keys(C.equipment),...Object.keys(C.classes).map(k=>'starter-'+k.toLowerCase()),'starter-armor','draught','supplies','gold'];
+ const hashes=new Set(),crypto=require('node:crypto');
+ for(const id of ids){
+  const b=fs.readFileSync(path.join(dist,'art/items',id+'.webp'));
+  assert(b.length>500,id+' image too small');assert.equal(b.subarray(8,12).toString(),'WEBP',id);
+  hashes.add(crypto.createHash('sha256').update(b).digest('hex'));
+ }
+ assert.equal(hashes.size,ids.length,'duplicate artwork');
+});
+test('The enemy telegraph is stable and matches the actual next strike or dread pulse',()=>{
+ const keys=new Set();
+ for(const floor of [1,4,5,8,10]){
+  const {e}=fresh({seed:100+floor,startingRelic:'ember-charm'});
+  e.enterDev();e.devJump(floor,[5,10].includes(floor)?'boss':'combat');
+  for(let turn=0;turn<7;turn++){
+   e.devRefill();const state=JSON.stringify(e.run),v=e.getView(),p=clone(v.intent);
+   assert(p&&p.key&&p.title&&p.summary&&p.guardText,'missing player-actionable intent');
+   assert.deepEqual(clone(e.getView().intent),p);assert.equal(JSON.stringify(e.run),state);
+   keys.add(p.key); const before={hp:e.run.hp,resolve:e.run.resolve,corruption:e.run.corruption};
+   const a=action(e,o=>o.id==='guard').result.enemyAction;
+   assert(a,'enemy must respond to guard');
+   if(p.key==='dread'){
+    assert.equal(a.tone,'dread');assert.equal(a.resolveLoss,Math.min(before.resolve,Math.ceil(p.resolveDrain/2)));
+    assert.equal(a.corruptionGain,Math.min(100-before.corruption,Math.ceil(p.corruptionGain/2)));
+   }else{
+    assert.equal(a.modifier,p.attack);assert.equal(a.targetAC,e.run.ac+4);
+    if(a.damage>0){assert(a.damage<=Math.ceil(p.criticalMax/2));assert(a.damage<=before.hp);}
+   }
+  }
+ }
+ assert.deepEqual([...keys].sort(),['dread','heavy','strike']);
+});
+test('Starter weapons and armor have truthful descriptions and individual art',()=>{
+ for(const cls of Object.keys(C.classes)){
+  const {e}=fresh({class:cls});const i=e.getView().items;
+  assert(i.weapon.name&&i.weapon.desc&&i.weapon.stats.length>0);
+  assert.equal(i.weapon.art,'art/items/starter-'+cls.toLowerCase()+'.webp');
+  assert.equal(i.armor.art,'art/items/starter-armor.webp');
+  assert(i.armor.stats.length>0&&i.draught.desc&&i.draught.art.endsWith('draught.webp'));
+ }
+});
+test('Treasure and merchant selections identify exactly the received item and cannot double-purchase',()=>{
+ const {e}=fresh({seed:500});e.enterDev();e.devJump(2,'treasure');
+ let v=e.getView(),o=v.options.find(o=>o.id.startsWith('reward-gear-'));
+ assert(o?.item?.art&&o.item.stats.length>0);
+ let result=e.act(o.id).result;
+ assert.equal(result.selection.id,o.id);assert(result.acquired.some(i=>i.id===o.item.id));
+ assert(Object.values(e.run.equipment).includes(o.item.id));
+ e.devJump(2,'merchant');e.devSet({gold:999});
+ v=e.getView();o=v.options.find(o=>o.id.startsWith('buy-relic-'));
+ assert(o&&!o.disabled&&o.item.art);result=e.act(o.id).result;
+ assert.equal(result.selection.id,o.id);assert(result.acquired.some(i=>i.id===o.item.id));
+ assert.equal(e.run.relics.filter(x=>x===o.item.id).length,1);
+ const gold=e.run.gold;e.act(o.id);assert.equal(e.run.gold,gold);
+ const potion=e.getView().options.find(o=>o.id==='buy-potion');assert(potion.item.art.endsWith('draught.webp'));
+ result=e.act(potion.id).result;assert(result.acquired.some(i=>i.id==='draught'));
+});
+test('An existing combat save without a persisted intent profile remains playable',()=>{
+ const {e,store}=fresh({seed:324});e.act(e.run.doors.find(d=>d.kind==='combat').id);
+ delete e.run.combat.intentProfile;e.save();const restored=new E(store);
+ const p=restored.getView().intent;
+ assert(p&&p.summary&&p.guardText);const a=action(restored,o=>o.id==='guard').result.enemyAction;
+ assert(a);if(p.key!=='dread')assert.equal(a.modifier,p.attack);
+});
 console.log('\n'+passed+' passed, '+failed+' failed');process.exitCode=failed?1:0;

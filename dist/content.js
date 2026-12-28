@@ -26,14 +26,14 @@ globalThis.SPIRE_CONTENT = {
   },
 
   classes: {
-    Fighter:{desc:'A stalwart weaponmaster able to withstand a punishing counterattack.',hp:30,ac:16,stat:'STR',weapon:'Longsword',skill:'Shield Break',damage:12,ability:'Deal 12 base damage on a hit; guard against the enemy’s retaliation.',summon:{name:'Iron Bulwark',hp:12,damage:4,art:'art/iron-sentinel.webp'}},
-    Ranger:{desc:'An agile hunter who can mark and strike vulnerable targets.',hp:27,ac:15,stat:'DEX',weapon:'Longbow',skill:'Pinning Shot',damage:13,ability:'A focused special attack dealing 13 base damage on a hit.',summon:{name:'Mist Antler',hp:12,damage:4,art:'art/spectral-stag.webp'}},
-    Rogue:{desc:'A precise skirmisher who exploits openings and evades traps.',hp:24,ac:14,stat:'DEX',weapon:'Twin daggers',skill:'Veiled Strike',damage:14,ability:'Gain an additional hit bonus and deal 14 base damage on a hit.',summon:{name:'Gloam Familiar',hp:10,damage:5,art:'art/shadow-familiar.webp'}},
-    Cleric:{desc:'A devoted protector who finds strength in forgotten sanctuaries.',hp:26,ac:15,stat:'WIS',weapon:'Iron mace',skill:'Votive Flame',damage:11,ability:'Deal 11 base damage and restore 2 resolve.',summon:{name:'Votive Wisp',hp:12,damage:4,art:'art/dawn-wisp.webp'}},
-    Wizard:{desc:'A scholar whose careful study unleashes destructive arcane force.',hp:24,ac:13,stat:'INT',weapon:'Runed staff',skill:'Glassbolt',damage:17,ability:'A potent spell dealing 17 base damage on a hit.',summon:{name:'Cinder Elemental',hp:11,damage:6,art:'art/ember-elemental.webp'}},
-    Warlock:{desc:'A pact-bound spellcaster who accepts corruption in exchange for power.',hp:26,ac:14,stat:'CHA',weapon:'Pact blade',skill:'Black Sun',damage:17,ability:'Requires 1 resolve; adds 2 corruption and deals 17 base damage.',summon:{name:'Veilbound Shade',hp:13,damage:6,art:'art/bound-shade.webp'}},
-    Paladin:{desc:'An oathsworn champion combining steel, healing and conviction.',hp:30,ac:16,stat:'STR',weapon:'Greatsword',skill:'Oathfire',damage:13,ability:'Deal 13 base damage and restore 4 health.',summon:{name:'Oathforged Guardian',hp:15,damage:4,art:'art/oath-guardian.webp'}},
-    Bard:{desc:'An inspiring adventurer who bends sound, courage and fortune.',hp:26,ac:14,stat:'CHA',weapon:'Rapier',skill:'Resonant Verse',damage:12,ability:'Deal 12 base damage and restore 2 resolve.',summon:{name:'Harmonic Echo',hp:11,damage:5,art:'art/echo-spirit.webp'}}
+    Fighter:{desc:'A stalwart weaponmaster able to withstand a punishing counterattack.',hp:30,ac:16,stat:'STR',weapon:'Longsword',weaponArt:'art/items/starter-fighter.webp',skill:'Shield Break',damage:12,ability:'Deal 12 base damage on a hit; guard against the enemy’s retaliation.',summon:{name:'Iron Bulwark',hp:12,damage:4,art:'art/iron-sentinel.webp'}},
+    Ranger:{desc:'An agile hunter who can mark and strike vulnerable targets.',hp:27,ac:15,stat:'DEX',weapon:'Longbow',weaponArt:'art/items/starter-ranger.webp',skill:'Pinning Shot',damage:13,ability:'A focused special attack dealing 13 base damage on a hit.',summon:{name:'Mist Antler',hp:12,damage:4,art:'art/spectral-stag.webp'}},
+    Rogue:{desc:'A precise skirmisher who exploits openings and evades traps.',hp:24,ac:14,stat:'DEX',weapon:'Twin daggers',weaponArt:'art/items/starter-rogue.webp',skill:'Veiled Strike',damage:14,ability:'Gain an additional hit bonus and deal 14 base damage on a hit.',summon:{name:'Gloam Familiar',hp:10,damage:5,art:'art/shadow-familiar.webp'}},
+    Cleric:{desc:'A devoted protector who finds strength in forgotten sanctuaries.',hp:26,ac:15,stat:'WIS',weapon:'Iron mace',weaponArt:'art/items/starter-cleric.webp',skill:'Votive Flame',damage:11,ability:'Deal 11 base damage and restore 2 resolve.',summon:{name:'Votive Wisp',hp:12,damage:4,art:'art/dawn-wisp.webp'}},
+    Wizard:{desc:'A scholar whose careful study unleashes destructive arcane force.',hp:24,ac:13,stat:'INT',weapon:'Runed staff',weaponArt:'art/items/starter-wizard.webp',skill:'Glassbolt',damage:17,ability:'A potent spell dealing 17 base damage on a hit.',summon:{name:'Cinder Elemental',hp:11,damage:6,art:'art/ember-elemental.webp'}},
+    Warlock:{desc:'A pact-bound spellcaster who accepts corruption in exchange for power.',hp:26,ac:14,stat:'CHA',weapon:'Pact blade',weaponArt:'art/items/starter-warlock.webp',skill:'Black Sun',damage:17,ability:'Requires 1 resolve; adds 2 corruption and deals 17 base damage.',summon:{name:'Veilbound Shade',hp:13,damage:6,art:'art/bound-shade.webp'}},
+    Paladin:{desc:'An oathsworn champion combining steel, healing and conviction.',hp:30,ac:16,stat:'STR',weapon:'Greatsword',weaponArt:'art/items/starter-paladin.webp',skill:'Oathfire',damage:13,ability:'Deal 13 base damage and restore 4 health.',summon:{name:'Oathforged Guardian',hp:15,damage:4,art:'art/oath-guardian.webp'}},
+    Bard:{desc:'An inspiring adventurer who bends sound, courage and fortune.',hp:26,ac:14,stat:'CHA',weapon:'Rapier',weaponArt:'art/items/starter-bard.webp',skill:'Resonant Verse',damage:12,ability:'Deal 12 base damage and restore 2 resolve.',summon:{name:'Harmonic Echo',hp:11,damage:5,art:'art/echo-spirit.webp'}}
   },
 
   backgrounds: {
@@ -62,35 +62,44 @@ globalThis.SPIRE_CONTENT = {
 
   // Each effect maps to a real mechanical change in the engine.
   relics: {
-    'ember-charm':{name:'Ember Charm',desc:'Recover 2 HP after winning a combat.',rarity:'Common',effect:'healVictory',value:2,starter:true,art:'art/icons/relic.webp'},
-    'gambler-coin':{name:'Gambler’s Coin',desc:'Automatically reroll one failed attack or ability check per encounter.',rarity:'Uncommon',effect:'reroll',value:1,starter:true,art:'art/icons/relic.webp'},
-    'guard-stone':{name:'Split Shieldstone',desc:'Defensive stances grant 2 additional armor.',rarity:'Common',effect:'bonusGuard',value:2,starter:true,art:'art/icons/shield.webp'},
-    'pack-signet':{name:'Prospector’s Signet',desc:'Earn 3 extra gold after a victorious encounter.',rarity:'Common',effect:'goldVictory',value:3,starter:true,art:'art/icons/gold.webp'},
-    'bloodstone':{name:'Bloodstone Pendant',desc:'Recover 4 HP after winning a combat.',rarity:'Uncommon',effect:'healVictory',value:4,unlockFloor:3,art:'art/icons/relic.webp'},
-    'surgical-lens':{name:'Surgical Lens',desc:'Gain +1 on player attack rolls.',rarity:'Uncommon',effect:'bonusAttack',value:1,unlockFloor:3,art:'art/icons/weapon.webp'},
-    'rift-tooth':{name:'Rift Tooth',desc:'Your successful strikes deal 2 additional damage.',rarity:'Uncommon',effect:'bonusDamage',value:2,art:'art/icons/weapon.webp'},
-    'threadfinder':{name:'Threadfinder Compass',desc:'Gain +2 on non-combat ability checks.',rarity:'Rare',effect:'bonusCheck',value:2,unlockFloor:5,art:'art/icons/relic.webp'},
-    'prayer-beads':{name:'Cinderwood Beads',desc:'Restore 1 resolve after each combat victory.',rarity:'Common',effect:'resolveVictory',value:1,art:'art/icons/relic.webp'},
-    'binding-ring':{name:'Binder’s Ring',desc:'Your summoned creature remains for 2 additional turns.',rarity:'Rare',effect:'summonTurns',value:2,unlockFloor:5,art:'art/icons/relic.webp'},
-    'beast-fang':{name:'White Fang Talisman',desc:'Your active pet deals 2 additional damage when it attacks.',rarity:'Uncommon',effect:'petDamage',value:2,art:'art/icons/relic.webp'},
-    'phoenix-feather':{name:'Undying Feather',desc:'Prevent defeat once and revive with 12 HP during the current climb.',rarity:'Legendary',effect:'revive',value:12,unlockFloor:10,art:'art/icons/relic.webp'},
-    'emerald-vial':{name:'Emerald Phial',desc:'Gain 2 healing draughts when acquired.',rarity:'Common',effect:'startPotion',value:2,art:'art/icons/potion.webp'},
-    'ivory-heart':{name:'Ivory Heart',desc:'Increase maximum health and heal by 6 when acquired.',rarity:'Rare',effect:'maxHP',value:6,unlockFloor:8,art:'art/icons/relic.webp'},
-    'cursed-circlet':{name:'Crown of the Unburied',desc:'Deal 3 additional damage, but gain 3 corruption after combat victories.',rarity:'Cursed',effect:'cursePower',value:3,art:'art/icons/relic.webp'},
-    'star-needle':{name:'Star Needle',desc:'Gain +2 on player attack rolls.',rarity:'Rare',effect:'bonusAttack',value:2,art:'art/icons/weapon.webp'},
-    'scarlet-clasp':{name:'Scarlet Clasp',desc:'Gain +3 damage on successful strikes.',rarity:'Rare',effect:'bonusDamage',value:3,unlockFloor:8,art:'art/icons/weapon.webp'},
-    'vault-token':{name:'Vaultkeeper’s Token',desc:'Earn 5 extra gold after a victorious combat.',rarity:'Uncommon',effect:'goldVictory',value:5,art:'art/icons/gold.webp'},
-    'moon-mirror':{name:'Moonlit Mirror',desc:'Restore 2 resolve after winning an encounter.',rarity:'Rare',effect:'resolveVictory',value:2,art:'art/icons/relic.webp'},
-    'ironshell':{name:'Ironshell Fragment',desc:'Defensive stances grant 3 additional armor.',rarity:'Rare',effect:'bonusGuard',value:3,art:'art/icons/shield.webp'}
+    'ember-charm':{name:'Ember Charm',desc:'Recover 2 HP after winning a combat.',rarity:'Common',effect:'healVictory',value:2,starter:true,art:'art/items/ember-charm.webp'},
+    'gambler-coin':{name:'Gambler’s Coin',desc:'Automatically reroll one failed attack or ability check per encounter.',rarity:'Uncommon',effect:'reroll',value:1,starter:true,art:'art/items/gambler-coin.webp'},
+    'guard-stone':{name:'Split Shieldstone',desc:'Defensive stances grant 2 additional armor.',rarity:'Common',effect:'bonusGuard',value:2,starter:true,art:'art/items/guard-stone.webp'},
+    'pack-signet':{name:'Prospector’s Signet',desc:'Earn 3 extra gold after a victorious encounter.',rarity:'Common',effect:'goldVictory',value:3,starter:true,art:'art/items/pack-signet.webp'},
+    'bloodstone':{name:'Bloodstone Pendant',desc:'Recover 4 HP after winning a combat.',rarity:'Uncommon',effect:'healVictory',value:4,unlockFloor:3,art:'art/items/bloodstone.webp'},
+    'surgical-lens':{name:'Surgical Lens',desc:'Gain +1 on player attack rolls.',rarity:'Uncommon',effect:'bonusAttack',value:1,unlockFloor:3,art:'art/items/surgical-lens.webp'},
+    'rift-tooth':{name:'Rift Tooth',desc:'Your successful strikes deal 2 additional damage.',rarity:'Uncommon',effect:'bonusDamage',value:2,art:'art/items/rift-tooth.webp'},
+    'threadfinder':{name:'Threadfinder Compass',desc:'Gain +2 on non-combat ability checks.',rarity:'Rare',effect:'bonusCheck',value:2,unlockFloor:5,art:'art/items/threadfinder.webp'},
+    'prayer-beads':{name:'Cinderwood Beads',desc:'Restore 1 resolve after each combat victory.',rarity:'Common',effect:'resolveVictory',value:1,art:'art/items/prayer-beads.webp'},
+    'binding-ring':{name:'Binder’s Ring',desc:'Your summoned creature remains for 2 additional turns.',rarity:'Rare',effect:'summonTurns',value:2,unlockFloor:5,art:'art/items/binding-ring.webp'},
+    'beast-fang':{name:'White Fang Talisman',desc:'Your active pet deals 2 additional damage when it attacks.',rarity:'Uncommon',effect:'petDamage',value:2,art:'art/items/beast-fang.webp'},
+    'phoenix-feather':{name:'Undying Feather',desc:'Prevent defeat once and revive with 12 HP during the current climb.',rarity:'Legendary',effect:'revive',value:12,unlockFloor:10,art:'art/items/phoenix-feather.webp'},
+    'emerald-vial':{name:'Emerald Phial',desc:'Gain 2 healing draughts when acquired.',rarity:'Common',effect:'startPotion',value:2,art:'art/items/emerald-vial.webp'},
+    'ivory-heart':{name:'Ivory Heart',desc:'Increase maximum health and heal by 6 when acquired.',rarity:'Rare',effect:'maxHP',value:6,unlockFloor:8,art:'art/items/ivory-heart.webp'},
+    'cursed-circlet':{name:'Crown of the Unburied',desc:'Deal 3 additional damage, but gain 3 corruption after combat victories.',rarity:'Cursed',effect:'cursePower',value:3,art:'art/items/cursed-circlet.webp'},
+    'star-needle':{name:'Star Needle',desc:'Gain +2 on player attack rolls.',rarity:'Rare',effect:'bonusAttack',value:2,art:'art/items/star-needle.webp'},
+    'scarlet-clasp':{name:'Scarlet Clasp',desc:'Gain +3 damage on successful strikes.',rarity:'Rare',effect:'bonusDamage',value:3,unlockFloor:8,art:'art/items/scarlet-clasp.webp'},
+    'vault-token':{name:'Vaultkeeper’s Token',desc:'Earn 5 extra gold after a victorious combat.',rarity:'Uncommon',effect:'goldVictory',value:5,art:'art/items/vault-token.webp'},
+    'moon-mirror':{name:'Moonlit Mirror',desc:'Restore 2 resolve after winning an encounter.',rarity:'Rare',effect:'resolveVictory',value:2,art:'art/items/moon-mirror.webp'},
+    'ironshell':{name:'Ironshell Fragment',desc:'Defensive stances grant 3 additional armor.',rarity:'Rare',effect:'bonusGuard',value:3,art:'art/items/ironshell.webp'}
   },
 
   equipment: {
-    'keen-edge':{name:'Keen Edge',desc:'A newly honed edge cuts through difficult defenses. +1 attack, +1 damage.',slot:'weapon',attack:1,damage:1,price:12},
-    'hollow-steel':{name:'Hollow Steel',desc:'A weapon forged around tiny runes. +2 damage.',slot:'weapon',attack:0,damage:2,price:14},
-    'auric-weapon':{name:'Auric Armament',desc:'A masterwork pattern of golden alloy. +2 attack, +2 damage.',slot:'weapon',attack:2,damage:2,price:22},
-    'spiderweave':{name:'Spiderweave Mantle',desc:'Flexible layers of woven silk absorb blows. +1 armor class.',slot:'armor',ac:1,price:11},
-    'obsidian-mail':{name:'Obsidian Mail',desc:'A reinforced coat of interlocking stone scales. +2 armor class.',slot:'armor',ac:2,price:18},
-    'votive-plate':{name:'Votive Plate',desc:'Heavy armor engraved with hundreds of vows. +3 armor class.',slot:'armor',ac:3,price:25}
+    'keen-edge':{name:'Keen Edge',desc:'A newly honed edge cuts through difficult defenses. +1 attack, +1 damage.',slot:'weapon',attack:1,damage:1,price:12,rarity:'Common',art:'art/items/keen-edge.webp'},
+    'hollow-steel':{name:'Hollow Steel',desc:'A weapon forged around tiny runes. +2 damage.',slot:'weapon',attack:0,damage:2,price:14,rarity:'Uncommon',art:'art/items/hollow-steel.webp'},
+    'auric-weapon':{name:'Auric Armament',desc:'A masterwork pattern of golden alloy. +2 attack, +2 damage.',slot:'weapon',attack:2,damage:2,price:22,rarity:'Rare',art:'art/items/auric-weapon.webp'},
+    'spiderweave':{name:'Spiderweave Mantle',desc:'Flexible layers of woven silk absorb blows. +1 armor class.',slot:'armor',ac:1,price:11,rarity:'Common',art:'art/items/spiderweave.webp'},
+    'obsidian-mail':{name:'Obsidian Mail',desc:'A reinforced coat of interlocking stone scales. +2 armor class.',slot:'armor',ac:2,price:18,rarity:'Uncommon',art:'art/items/obsidian-mail.webp'},
+    'votive-plate':{name:'Votive Plate',desc:'Heavy armor engraved with hundreds of vows. +3 armor class.',slot:'armor',ac:3,price:25,rarity:'Rare',art:'art/items/votive-plate.webp'}
+  },
+
+  // Item definitions stay independent from run state. Actual attack/AC totals
+  // and gear comparisons are derived by the engine from the player's build.
+  items: {
+    'starter-armor':{name:'Traveling armor',desc:'Your class’s starting armor. Establishes your base armor class; upgraded armor adds to it.',rarity:'Common',art:'art/items/starter-armor.webp'},
+    draught:{name:'Healing Draught',desc:'Restore 1d6 + 5 HP (6–11). Can be used in combat or on the road; in combat the enemy still takes its turn.',rarity:'Common',art:'art/items/draught.webp'},
+    supplies:{name:'Travel supplies',desc:'Gain 1 healing draught and restore 2 HP.',rarity:'Common',art:'art/items/supplies.webp'},
+    gold:{name:'Coin pouch',desc:'Spend gold at traveling merchants on supplies, relics, equipment and allies.',rarity:'Common',art:'art/items/gold.webp'}
   },
 
   enemies: {

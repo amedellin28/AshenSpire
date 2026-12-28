@@ -37,3 +37,11 @@ The initial release contains 16 races, 8 classes, 20 relics, 12 branching narrat
 - Separate original Ashen Spire exploration, upper-floor, battle and boss tracks, plus dedicated enemy hit/miss/dread sound cues.
 - A more dangerous climb and staged, explicit player and enemy turn feedback. Combat results retain their actual dice and resource changes rather than presenting random cosmetic numbers.
 - Existing browser saves and developer sandbox remain supported. For the rebalanced experience, start a fresh expedition.
+
+## v0.3 — Readable combat & distinctive loot
+
+- Item-specific original pixel artwork for relics, equipment, starting weapons, armor and consumables.
+- Inspect item artwork and gameplay effects in reward, merchant and inventory views.
+- Clearly telegraphed enemy actions with hit modifiers, damage ranges, dread effects, and guard guidance before committing to a turn.
+- Dice suspense: outcome-specific colors and effects are held until the roll is revealed.
+- Clearer selection and acquisition feedback, with the selected reward identified immediately.
