@@ -22,3 +22,11 @@ Open http://localhost:8000. The root entry also supports GitHub Pages' branch de
 - scripts/test-game.cjs — dependency-free automated regression tests
 
 Developer tools create an isolated sandbox; experimental changes never affect the real expedition or unlocks.
+
+Run the regression suite with Node.js 18 or newer:
+
+```sh
+node scripts/test-game.cjs
+```
+
+The initial release contains 16 races, 8 classes, 20 relics, 12 branching narrative encounters, five recruitable pets, four companions, and bosses on floors 5 and 10. It is an original D&D-inspired rules adaptation, rather than a complete implementation of tabletop D&D. Balancing and encounter variety remain areas for ongoing playtesting.
