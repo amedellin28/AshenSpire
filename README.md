@@ -1,0 +1,24 @@
+# The Ashen Spire
+An original D&D-inspired turn-based roguelite, independent of The Long Night campaign.
+
+Climb ten shifting floors, choose between combat, discoveries, rest and treasure, defeat the mid-climb guardian and final boss. Create your own character and build around relics, equipment and allies. Run and permanent unlocks are local to the browser, separate from The Long Night.
+
+## Play locally
+No dependencies or build step. From the repository root:
+
+```sh
+python -m http.server 8000
+```
+
+Open http://localhost:8000. The root entry also supports GitHub Pages' branch deployment: choose main and /(root) as the publishing source. A static host can publish the root or dist directory.
+
+## Development
+- dist/content.js — game content, creatures, relics, events
+- dist/engine.js — procedural expedition, D20 combat, effects, persistence
+- dist/ui.js — character creation, interface, effects and developer tools
+- dist/style.css — original dark fantasy pixel-art interface
+- dist/art/ — artwork
+- dist/music and dist/sfx — original reusable audio assets
+- scripts/test-game.cjs — dependency-free automated regression tests
+
+Developer tools create an isolated sandbox; experimental changes never affect the real expedition or unlocks.
