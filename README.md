@@ -1,7 +1,7 @@
 # The Ashen Spire
 An original D&D-inspired turn-based roguelite, independent of The Long Night campaign.
 
-**v0.5** extends new expeditions to 36 shifting floors across three twelve-floor acts. Choose combat, discoveries, rest and treasure, defeat three milestone guardians, and unlock the Ascendant challenge. Legacy ten- and fifteen-floor saves retain their original campaign lengths if imported into their original save namespace. Create your own character and build around relics, equipment and allies. Run and permanent unlocks stay local to the browser. The release and test builds use separate storage namespaces.
+**v0.7 — The Starless Ascent** expands new expeditions to 60 shifting floors across five acts. Discover branching routes, illustrated NPC encounters, class-specific equipment, relic synergies, and recruitable allies. Defeat five guardians, including two new late-game bosses, and develop your character to level 16. Existing 10-, 15-, and 36-floor expeditions retain their original lengths. This release includes the v0.6 class, race, combat, and accessibility improvements. Run progress and permanent unlocks remain local to your browser; production and test builds use separate storage namespaces.
 
 ## Play locally
 No dependencies or build step. From the repository root:
@@ -26,7 +26,7 @@ Developer tools create an isolated sandbox; experimental changes never affect th
 Run the regression suite with Node.js 18 or newer:
 
 ```sh
-node scripts/test-game.cjs
+for test in scripts/test*.cjs; do node "$test"; done
 ```
 
 The initial release contains 16 races, 8 classes, 20 relics, 12 branching narrative encounters, five recruitable pets, four companions, and bosses on floors 5 and 10. It is an original D&D-inspired rules adaptation, rather than a complete implementation of tabletop D&D. Balancing and encounter variety remain areas for ongoing playtesting.
@@ -89,3 +89,48 @@ The second command runs 30 deterministic expeditions per class (240 total) again
 - The balance sample used 256 unforced seeded expeditions: 123 wins (48.0%), zero stalled runs. Simulation results are not human win-rate predictions; Rogue in particular needs ongoing playtesting.
 
 - Original class-and-race-specific character portraits for all 128 combinations, shared between creation, the character panel, and combat feedback.
+
+## v0.6 — Paths & identities
+
+- New trapped passages, ancient shrines, runic forges, traveler camps and unstable rifts add new decisions alongside the existing combat, rest, merchant, event and treasure rooms. Six original panoramic illustrations distinguish the new categories and vault.
+- Eight classes have additional tactical identities, and all sixteen ancestries have gameplay traits. Clerics have self-healing, including outside combat. The new mechanics also apply to imported legacy campaigns without changing their total floor counts.
+- Dice still animate automatically, but every result waits for the player to choose Next action or Continue. Skip sequence and Escape are still available when the player chooses to use them.
+- Party and ancestry details are inspectable; custom help tooltips no longer compete with browser-native title tooltips.
+- Twelve new original action sound effects cover blades, blunt weapons, bows, daggers, multiple spell schools, healing and enemy attacks. The Animation Lab includes individual previews, and the SFX toggle applies to them.
+- The original v0.6 test build used an isolated save namespace. These improvements are now incorporated in the v0.7 production release; existing production saves are retained.
+
+Run the engine and UI regression checks before merging:
+
+```sh
+node scripts/test-game.cjs
+node scripts/test-classes-v6.cjs
+node scripts/test-rooms-v6.cjs
+node scripts/test-assets-v6.cjs
+node scripts/test-ui-v6.cjs
+```
+
+
+## v0.7 — The Starless Ascent
+
+| Act | Floors | Guardian |
+| --- | --- | --- |
+| The Buried Bastion | 1–12 | The Gravewarden |
+| The Gilded Mechanism | 13–24 | The Astral Architect |
+| The Hollow Crown | 25–36 | The Cinder Sovereign |
+| The Drowned Reliquary | 37–48 | The Salt Leviathan |
+| The Starless Citadel | 49–60 | The Hollow Emperor |
+
+- 24 new illustrated floor panoramas, 16 new creatures (including two guardians), three original soundtrack cues, and expanded enemy intentions.
+- 27 new branching encounters, 21 named NPCs, and three room types (library, alchemy lab, and trial). New encounters include recruitment, trades, checks and meaningful resource decisions.
+- 24 additional illustrated relics, 16 class-specific equipment upgrades, five new pets, and six new companions; new effects interact with character abilities.
+- Level cap 16 for the 60-floor ascent, with four new late-game specializations, improved class tuning, and preparation refuges before guardian gates.
+- Searchable Atlas & Codex: browse 60 floors, the bestiary, encounters, relics, equipment and allies. Floor images can be enlarged.
+- The developer sandbox supports all 60 floors and new room types. New content is intended for new 60-floor runs; legacy campaigns retain their original content and guardian balance.
+- Automated balance sample: 20 victories across 64 seeded expeditions (31.3%), zero progression stalls. Class performance varies and needs human playtesting; this simulation is not a measured human win rate.
+
+Run all regression tests:
+
+```sh
+for test in scripts/test*.cjs; do node "$test"; done
+node scripts/simulate-game.cjs 8
+```

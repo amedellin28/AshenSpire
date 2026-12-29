@@ -3,7 +3,7 @@
 // not a model of human play or a guarantee of winning.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const context=vm.createContext({console,Math,Date,JSON,structuredClone});
-for(const f of ['content.js','engine.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist',f),'utf8'),context,{filename:f});
+for(const f of ['content.js','world-expansion.js','room-expansion.js','loot-expansion.js','engine.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist',f),'utf8'),context,{filename:f});
 const C=context.SPIRE_CONTENT,E=context.SpireEngine,classes=Object.keys(C.classes),seeds=Math.max(1,Math.min(500,Number(process.argv[2])||30));
 function scoresFor(cls){const i=C.stats.indexOf(C.classes[cls].stat),out=Array(6).fill(null);out[i]=15;out[2]=14;const remaining=[13,12,10,8];for(let j=0;j<6;j++)if(out[j]===null)out[j]=remaining.shift();return out}
 function itemScore(o,r){
@@ -25,12 +25,21 @@ function itemScore(o,r){
 function choose(e){
  const v=e.getView(),r=e.run,opts=v.options.filter(o=>!o.disabled),has=id=>opts.find(o=>o.id===id),best=f=>opts.reduce((a,b)=>!a||f(b)>f(a)?b:a,null);
  if(v.phase==='route'){
-  if(has('road-potion')&&r.hp<=r.maxHP-9&&(r.hp<r.maxHP*.7||[12,24,36].includes(r.floor+1)))return 'road-potion';
+  if(has('road-prayer')&&r.hp<=r.maxHP-10&&r.resolve>=5&&(r.hp<r.maxHP*.70||e._milestones().includes(r.floor+1)))return 'road-prayer';
+  if(has('road-potion')&&r.hp<=r.maxHP-9&&(r.hp<r.maxHP*.7||e._milestones().includes(r.floor+1)))return 'road-potion';
   return best(o=>{if(!o.id.startsWith('door-'))return -999;const d=r.doors.find(x=>x.id===o.id),k=d.kind;
    if(k==='boss')return 100;
-   if(k==='rest')return r.hp<r.maxHP*.65||r.resolve<4||r.corruption>=40?43:[11,23,35].includes(r.floor+1)&&r.hp<r.maxHP*.86?35:6;
+   if(k==='rest')return r.hp<r.maxHP*.65||r.resolve<4||r.corruption>=40?43:e._milestones().includes(r.floor+2)&&r.hp<r.maxHP*.86?35:6;
    if(k==='merchant')return r.gold>=24&&(!r.pet||r.companions.length<2||!r.equipment.armor||!r.equipment.weapon)?34:r.gold>=28?25:4;
    if(k==='treasure')return !r.equipment.armor||!r.equipment.weapon?27:19;
+   if(k==='forge')return r.gold>=14&&(!r.equipment.weapon||!r.equipment.armor)?32:19;
+   if(k==='camp')return !r.pet||r.companions.length<2?32:r.hp<r.maxHP*.75?27:18;
+   if(k==='shrine')return r.hp<r.maxHP*.65||r.corruption>25||r.resolve<5?32:15;
+   if(k==='trap')return r.hp<r.maxHP*.40?5:16;
+   if(k==='library')return 31;
+   if(k==='alchemy')return r.hp<r.maxHP*.70?33:21;
+   if(k==='trial')return r.hp>r.maxHP*.75?26:9;
+   if(k==='rift')return r.hp>r.maxHP*.75&&r.corruption<20?22:8;
    if(k==='combat')return r.hp<r.maxHP*.55?0:24;
    if(k==='elite')return r.hp>r.maxHP*.85&&(r.equipment.weapon||r.pet)?26:1;
    return 18;
@@ -46,6 +55,17 @@ function choose(e){
    return chance*Math.min(amount,b.hp)+.05*Math.min(5,Math.max(0,b.hp-amount));
   };
   if(has('potion')&&hpGap>=8&&(r.hp<=Math.max(13,p?.damageMax||0)||r.hp<r.maxHP*.33)&&b.hp>5)return 'potion';
+  if(has('signature')){
+   const chi=r.class,large=b.hp>25,veryLarge=b.hp>55;
+   if(chi==='Cleric'&&hpGap>=Math.max(11,r.maxHP*.35)&&r.hp>Math.max(5,(p?.damageMax||0)/2)&&r.resolve>=4)return 'signature';
+   if(chi==='Warlock'&&veryLarge&&!s.hex&&r.hp>r.maxHP*.7&&r.corruption<45)return 'signature';
+   if(chi==='Fighter'&&(danger||!has('special'))&&attackEstimate('signature')>attackEstimate('attack'))return 'signature';
+   if(chi==='Paladin'&&(r.corruption>=6||!has('special'))&&attackEstimate('signature')>=attackEstimate('attack'))return 'signature';
+   if(chi==='Rogue'&&attackEstimate('signature')>=attackEstimate('special')-3)return 'signature';
+   if(chi==='Wizard'&&large&&r.resolve>=4&&attackEstimate('signature')+5>=attackEstimate('special'))return 'signature';
+   if(chi==='Ranger'&&danger&&p?.key!=='dread'&&large&&squad>=2&&r.hp<r.maxHP*.6)return 'signature';
+   if(chi==='Bard'&&large&&squad>=2&&danger&&p?.key!=='dread'&&r.hp<r.maxHP*.6)return 'signature';
+  }
   if(has('technique')){
    const chi=r.class,large=b.hp>25,veryLarge=b.hp>45;
    if(chi==='Ranger'&&s.mark&&attackEstimate('technique')>attackEstimate('special')+2)return 'technique';
@@ -72,8 +92,8 @@ function choose(e){
   return o.id;
  }
  if(v.phase==='rest')return r.hp<r.maxHP*.8?'rest-heal':r.resolve<5||r.corruption>=30?'rest-meditate':'rest-supplies';
- if(v.phase==='event')return best(o=>{const k=C.events.find(x=>x.id===r.eventId)?.options[Number(o.id.slice(6))];if(!k)return 1;const t=k.effect||k.success||{},q=k.failure||{};
-  const score=x=>(x.hp||0)*1.3+(x.gold||0)*.35+(x.resolve||0)*1.4-(x.corruption||0)*.8+(x.potions||0)*7+(x.pet?(!r.pet?30:0):0)+(x.companion?30:0)+(x.relic?19:0)+(x.xp||0)*.1;
+ if(v.phase==='event')return best(o=>{const k=C.events.find(x=>x.id===r.eventId)?.options[Number(o.id.slice(6))];if(!k)return 1;if(k.forgeSlot)return o.item?itemScore(o,r)-3:0;const t=k.effect||k.success||{},q=k.failure||{};
+  const score=x=>Math.min(r.maxHP-r.hp,(x.hp||0)+(x.hpPercent||0)*r.maxHP/100)*1.3+(x.gold||0)*.35+Math.min(r.maxResolve-r.resolve,x.resolve||0)*1.4-(x.corruption||0)*.8+(x.potions||0)*(r.potions<3?7:3)+(x.pet?(!r.pet?30:0):0)+(x.companion&&!r.companions.includes(x.companion)&&r.companions.length<2?30:0)+(x.relic?19:0)+(x.xp||0)*.1+(x.healAllies||0)*.5+(x.maxHP||0)*3+(x.maxResolve||0)*6+(x.statBoost?12:0);
   if(!k.stat)return score(t);const bonus=Math.floor((r.stats[C.stats.indexOf(k.stat)]-10)/2)+(C.backgrounds[r.background].skills.includes(k.stat)?2:0);const prob=Math.max(0,Math.min(1,(21-k.dc+bonus)/20));return score(t)*prob+score(q)*(1-prob)
  }).id;
  return opts[0]?.id;
@@ -81,7 +101,7 @@ function choose(e){
 let wins=0,runs=0,depthTotal=0,stalls=0,failuresByFloor={};const byClass=[];
 for(const cls of classes){let w=0,d=0;for(let seed=1;seed<=seeds;seed++){
  const e=new E({getItem(){return null},setItem(){}});e.newRun({name:'Simulation',race:'Human',class:cls,base:scoresFor(cls),background:Object.keys(C.backgrounds)[0],seed,startingRelic:'ember-charm'});
- for(let step=0;step<500&&!['victory','defeat'].includes(e.run.phase);step++){const id=choose(e);if(!id){stalls++;break}if(process.env.TRACE_CLASS===cls&&seed===1&&e.run.phase==='route'&&[11,23,35].includes(e.run.floor)&&!id.includes('potion'))console.error('BOSS',cls,e.run.floor+1,{level:e.run.level,hp:e.run.hp,maxHP:e.run.maxHP,AC:e.run.ac,attack:e._attackBonus(),damage:e._dmgBonus(),potions:e.run.potions,gold:e.run.gold,relics:e.run.relics,pets:e.run.pet,companions:e.run.companions,alliedhp:[e.run.petHp,e.run.companionHp],resolve:e.run.resolve,corruption:e.run.corruption});e.act(id)}
+ for(let step=0;step<1200&&!['victory','defeat'].includes(e.run.phase);step++){const id=choose(e);if(!id){stalls++;break}if(process.env.TRACE_CLASS===cls&&seed===1&&e.run.phase==='route'&&e._milestones().includes(e.run.floor+1)&&!id.includes('potion'))console.error('BOSS',cls,e.run.floor+1,{level:e.run.level,hp:e.run.hp,maxHP:e.run.maxHP,AC:e.run.ac,attack:e._attackBonus(),damage:e._dmgBonus(),potions:e.run.potions,gold:e.run.gold,relics:e.run.relics,pets:e.run.pet,companions:e.run.companions,alliedhp:[e.run.petHp,e.run.companionHp],resolve:e.run.resolve,corruption:e.run.corruption});e.act(id)}
  if(e.run.phase==='victory')w++;else if(e.run.phase!=='defeat')stalls++;else failuresByFloor[e.run.floor]=(failuresByFloor[e.run.floor]||0)+1;
  d+=e.run.floor;
  }wins+=w;runs+=seeds;depthTotal+=d;byClass.push({class:cls,runs:seeds,wins:w,winRate:(100*w/seeds).toFixed(1)+'%',meanFloor:(d/seeds).toFixed(1)})
