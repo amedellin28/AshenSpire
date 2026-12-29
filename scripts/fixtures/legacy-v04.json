@@ -1,0 +1,116 @@
+{
+  "run": {
+    "version": 1,
+    "id": "legacy-alpha-fixture",
+    "name": "Legacy Alpha Delver",
+    "race": "Human",
+    "class": "Fighter",
+    "background": "Delver",
+    "base": [
+      15,
+      14,
+      13,
+      12,
+      10,
+      8
+    ],
+    "stats": [
+      16,
+      15,
+      14,
+      13,
+      11,
+      9
+    ],
+    "abilityMethod": "array",
+    "level": 3,
+    "xp": 0,
+    "hp": 36,
+    "maxHP": 36,
+    "ac": 16,
+    "baseAC": 16,
+    "resolve": 10,
+    "maxResolve": 10,
+    "gold": 20,
+    "potions": 2,
+    "corruption": 0,
+    "floor": 14,
+    "maxFloor": 15,
+    "difficulty": "normal",
+    "perks": {},
+    "pendingPerks": 0,
+    "defeatedBosses": [
+      "gravewarden",
+      "astral-architect"
+    ],
+    "newUnlocks": [],
+    "ascendantJustUnlocked": false,
+    "phase": "route",
+    "path": [],
+    "doors": [
+      {
+        "id": "door-15-0",
+        "kind": "boss",
+        "label": "The Cinder Sovereign",
+        "desc": "Milestone guardian · A crowned figure sits in the chamber at the tower’s height. An inverted furnace hangs from the rafters, feeding embers into its armor. As the Sovereign rises, the stairs below fall quiet. This is the last gate—your climb will end here.",
+        "art": "art/sovereign.webp",
+        "floor": 15,
+        "risk": "Extreme",
+        "rewardHint": "Defeat the milestone guardian to advance; non-final wins restore resources and grant spoils.",
+        "enemy": "sovereign",
+        "enemyPreview": {
+          "hp": 156,
+          "ac": 18,
+          "attack": 10,
+          "die": 10
+        }
+      }
+    ],
+    "relics": [
+      "ember-charm"
+    ],
+    "equipment": {
+      "weapon": null,
+      "armor": null
+    },
+    "pet": null,
+    "petHp": 0,
+    "companions": [],
+    "companionHp": {},
+    "combat": null,
+    "room": null,
+    "log": [
+      "Pre-test branch expedition fixture from the original 15-floor build."
+    ],
+    "seed": 12346,
+    "rng": 1831578159,
+    "outcome": null,
+    "uses": 2,
+    "maxUses": 2,
+    "rerollUsed": false,
+    "reviveUsed": false,
+    "finalized": false,
+    "endReason": null,
+    "runEssence": 0,
+    "roomsCleared": 0,
+    "shop": null,
+    "reward": null,
+    "eventId": null
+  },
+  "meta": {
+    "runs": 0,
+    "wins": 0,
+    "campaignWins": 0,
+    "ascendantWins": 0,
+    "ascendantUnlocked": false,
+    "essence": 0,
+    "bestFloor": 0,
+    "unlockedRelics": [
+      "ember-charm",
+      "gambler-coin",
+      "guard-stone",
+      "pack-signet"
+    ],
+    "lastCompleted": null
+  }
+}

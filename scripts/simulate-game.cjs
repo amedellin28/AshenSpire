@@ -10,10 +10,11 @@ function itemScore(o,r){
  const i=o.item;if(!i)return -8;
  if(i.kind==='weapon'||i.kind==='armor'){
   const g=C.equipment[i.id];if(!g)return -8;const cur=C.equipment[r.equipment[g.slot]]||{};
-  return g.slot==='armor'?((g.ac||0)-(cur.ac||0))*13:((g.attack||0)-(cur.attack||0))*9+((g.damage||0)-(cur.damage||0))*7;
+  const classValue=((g.classPower||0)-(cur.classPower||0))*5+((g.classUses||0)-(cur.classUses||0))*15-((g.tacticCost||0)-(cur.tacticCost||0))*6;
+  return classValue+(g.slot==='armor'?((g.ac||0)-(cur.ac||0))*13:((g.attack||0)-(cur.attack||0))*9+((g.damage||0)-(cur.damage||0))*7);
  }
  if(i.kind==='relic'){
-  const q=C.relics[i.id];const m={bonusAttack:10,bonusDamage:8,healVictory:6,revive:3,maxHP:1.6,bonusGuard:2,summonTurns:3,resolveVictory:4,reroll:18,petDamage:3,bonusCheck:3,startPotion:4,goldVictory:1,cursePower:1};
+  const q=C.relics[i.id];const m={bonusAttack:10,bonusDamage:8,healVictory:6,revive:3,maxHP:1.6,bonusGuard:2,summonTurns:3,resolveVictory:4,reroll:18,petDamage:3,bonusCheck:3,startPotion:4,goldVictory:1,cursePower:1,classPower:7,classUses:16,tacticCost:-7};
   return (m[q.effect]||1)*(q.value||1);
  }
  if(i.kind==='pet'||i.kind==='companion')return (i.kind==='pet'&&r.pet?-5:32);
@@ -24,11 +25,11 @@ function itemScore(o,r){
 function choose(e){
  const v=e.getView(),r=e.run,opts=v.options.filter(o=>!o.disabled),has=id=>opts.find(o=>o.id===id),best=f=>opts.reduce((a,b)=>!a||f(b)>f(a)?b:a,null);
  if(v.phase==='route'){
-  if(has('road-potion')&&r.hp<=r.maxHP-9&&(r.hp<r.maxHP*.7||[5,10,15].includes(r.floor+1)))return 'road-potion';
+  if(has('road-potion')&&r.hp<=r.maxHP-9&&(r.hp<r.maxHP*.7||[12,24,36].includes(r.floor+1)))return 'road-potion';
   return best(o=>{if(!o.id.startsWith('door-'))return -999;const d=r.doors.find(x=>x.id===o.id),k=d.kind;
    if(k==='boss')return 100;
-   if(k==='rest')return r.hp<r.maxHP*.65||r.resolve<4||r.corruption>=40?43:[4,9,14].includes(r.floor+1)&&r.hp<r.maxHP*.86?35:6;
-   if(k==='merchant')return r.gold>=24&&(!r.pet||r.companions.length<2||!r.equipment.armor||!r.equipment.weapon)?34:r.gold>=34?22:4;
+   if(k==='rest')return r.hp<r.maxHP*.65||r.resolve<4||r.corruption>=40?43:[11,23,35].includes(r.floor+1)&&r.hp<r.maxHP*.86?35:6;
+   if(k==='merchant')return r.gold>=24&&(!r.pet||r.companions.length<2||!r.equipment.armor||!r.equipment.weapon)?34:r.gold>=28?25:4;
    if(k==='treasure')return !r.equipment.armor||!r.equipment.weapon?27:19;
    if(k==='combat')return r.hp<r.maxHP*.55?0:24;
    if(k==='elite')return r.hp>r.maxHP*.85&&(r.equipment.weapon||r.pet)?26:1;
@@ -36,10 +37,28 @@ function choose(e){
   }).id;
  }
  if(v.phase==='combat'){
-  const b=r.combat,p=v.intent;
-  if(has('potion')&&r.hp<r.maxHP-8&&(r.hp<12||r.hp<r.maxHP*.35))return 'potion';
-  if(has('summon')&&b.hp>(b.kind==='boss'?30:22)&&r.resolve>=(b.kind==='boss'?3:6)&&r.hp>10)return 'summon';
-  if(has('guard')&&p?.key==='dread'&&r.resolve<=p.resolveDrain&&b.hp>15&&(r.pet||r.companions.length||b.summon))return 'guard';
+  const b=r.combat,p=v.intent,s=b.classState||{},squad=(r.pet&&r.petHp>0?1:0)+r.companions.filter(id=>r.companionHp[id]>0).length+(b.summon?1:0),hpGap=r.maxHP-r.hp,danger=p?.key==='heavy'||p?.key==='dread',boss=b.kind==='boss';
+  // Read the same attack numbers a player sees, estimate the value of damage before spending a turn.
+  const attackEstimate=id=>{
+   const d=has(id)?.description||'',hit=d.match(/D20 ([+-]\d+) to hit/),fixed=d.match(/· (\d+) damage on hit/),dice=d.match(/1d(\d+) ([+-]\d+) damage on hit/);
+   if(!hit)return 0;const chance=Math.max(.05,Math.min(.95,(21+Number(hit[1])-b.ac)/20));
+   const amount=fixed?Number(fixed[1]):dice?(Number(dice[1])+1)/2+Number(dice[2]):0;
+   return chance*Math.min(amount,b.hp)+.05*Math.min(5,Math.max(0,b.hp-amount));
+  };
+  if(has('potion')&&hpGap>=8&&(r.hp<=Math.max(13,p?.damageMax||0)||r.hp<r.maxHP*.33)&&b.hp>5)return 'potion';
+  if(has('technique')){
+   const chi=r.class,large=b.hp>25,veryLarge=b.hp>45;
+   if(chi==='Ranger'&&s.mark&&attackEstimate('technique')>attackEstimate('special')+2)return 'technique';
+   if(chi==='Cleric'&&hpGap>=Math.max(8,r.maxHP*.20)&&(large||r.hp<r.maxHP*.45))return 'technique';
+   if(chi==='Paladin'&&large&&(r.corruption>=12||hpGap>=8))return 'technique';
+   if(chi==='Wizard'&&large&&(danger||r.uses===0)&&r.uses<r.maxUses)return 'technique';
+   if(chi==='Warlock'&&veryLarge&&r.corruption<40&&r.resolve>=4&&r.uses<r.maxUses&&danger)return 'technique';
+   if(chi==='Fighter'&&large&&danger&&r.uses<1)return 'technique';
+   if(chi==='Rogue'&&large&&danger&&r.uses<2)return 'technique';
+   if(chi==='Bard'&&(veryLarge||large&&squad>=2))return 'technique';
+  }
+  if(has('summon')&&b.hp>(boss?45:35)&&r.resolve>=(boss?4:6)&&r.hp>Math.max(12,p?.damageMax||0)&&!b.summoned)return 'summon';
+  if(has('guard')&&p?.key==='dread'&&r.resolve<=p.resolveDrain&&b.hp>18&&squad>=2&&attackEstimate('special')<10)return 'guard';
   if(has('special'))return 'special';
   return 'attack';
  }
@@ -62,7 +81,7 @@ function choose(e){
 let wins=0,runs=0,depthTotal=0,stalls=0,failuresByFloor={};const byClass=[];
 for(const cls of classes){let w=0,d=0;for(let seed=1;seed<=seeds;seed++){
  const e=new E({getItem(){return null},setItem(){}});e.newRun({name:'Simulation',race:'Human',class:cls,base:scoresFor(cls),background:Object.keys(C.backgrounds)[0],seed,startingRelic:'ember-charm'});
- for(let step=0;step<500&&!['victory','defeat'].includes(e.run.phase);step++){const id=choose(e);if(!id){stalls++;break}e.act(id)}
+ for(let step=0;step<500&&!['victory','defeat'].includes(e.run.phase);step++){const id=choose(e);if(!id){stalls++;break}if(process.env.TRACE_CLASS===cls&&seed===1&&e.run.phase==='route'&&[11,23,35].includes(e.run.floor)&&!id.includes('potion'))console.error('BOSS',cls,e.run.floor+1,{level:e.run.level,hp:e.run.hp,maxHP:e.run.maxHP,AC:e.run.ac,attack:e._attackBonus(),damage:e._dmgBonus(),potions:e.run.potions,gold:e.run.gold,relics:e.run.relics,pets:e.run.pet,companions:e.run.companions,alliedhp:[e.run.petHp,e.run.companionHp],resolve:e.run.resolve,corruption:e.run.corruption});e.act(id)}
  if(e.run.phase==='victory')w++;else if(e.run.phase!=='defeat')stalls++;else failuresByFloor[e.run.floor]=(failuresByFloor[e.run.floor]||0)+1;
  d+=e.run.floor;
  }wins+=w;runs+=seeds;depthTotal+=d;byClass.push({class:cls,runs:seeds,wins:w,winRate:(100*w/seeds).toFixed(1)+'%',meanFloor:(d/seeds).toFixed(1)})
