@@ -1014,3 +1014,43 @@ button.choice-unpicked:not(:disabled){opacity:.62;pointer-events:none}
   .character-avatar{width:48px;height:48px}
 }
 @media(max-width:360px){.creation-inline-portrait{width:60px;height:60px;flex-basis:60px}}
+
+/* Expedition v6: single custom help bubble, identifiable ancestry and allies. */
+.meter:hover .tooltip,.meter:focus-within .tooltip,
+.ancestry-trait:hover .tooltip,.class-resource-tag:hover .tooltip{visibility:visible;opacity:1}
+.info-mark:focus-visible{outline:2px solid #d3bd92;outline-offset:2px}
+.trait-preview{margin:8px 0;padding:8px 10px;border-left:2px solid #a487c2;background:#302537}
+.trait-preview>strong{font-size:12px;color:#e8cdef}
+.trait-preview>p,.chosen-class-copy .trait-preview>p{font-size:12px;line-height:1.45;margin:3px 0 0;color:#d7c4de}
+.ancestry-trait{margin:10px 0;border:1px solid #665473;background:#221e2d;padding:7px 9px;display:grid;gap:3px;position:relative}
+.ancestry-trait>span{font:9px/1.6 var(--pixel);color:#bbaaCA;letter-spacing:.05em}
+.ancestry-trait>strong{font-size:12px;color:#e4d0ee;font-weight:600;display:flex;align-items:center;gap:5px}
+.ancestry-trait>small{font-size:10px;color:#b4a5bd}
+.party-row.item-inspect-trigger,.party-row.item-inspect-trigger:last-child{width:100%;display:flex;gap:9px;align-items:center;border:1px solid #544555;background:#19171d;padding:7px;margin:0 0 7px;text-align:left;white-space:normal}
+.party-row.item-inspect-trigger:last-child{margin-bottom:0}
+.party-row.item-inspect-trigger .party-portrait{flex:0 0 42px}
+.party-label{flex:1;min-width:0}
+.party-label strong,.party-label small{white-space:normal;overflow-wrap:anywhere}
+.party-info{color:#bcab8c;font-size:14px;flex:0 0 auto}
+.party-row.item-inspect-trigger:hover,.party-row.item-inspect-trigger:focus-visible{border-color:#c5ab82;background:#2d2528}
+.party-row.knocked-out .party-portrait{filter:grayscale(.8);opacity:.65}
+.party-row.knocked-out small{color:#d89d93}
+.class-resource-tag.class-resource-counter{border-color:#a58c50;color:#f0d7a0;background:#352d20;font-weight:600}
+.class-resource-tag.signature-tag{border-color:#a185b9;background:#352941}
+.action-button.class-action-signature{background:linear-gradient(110deg,#393020,#29242b);border-color:#bd9c66}
+.action-button.class-action-signature:not(:disabled):hover{background:linear-gradient(110deg,#4a3c27,#33333c);border-color:#e8c88a}
+.class-action-signature .class-action-icon{background:#3b3020;border-color:#bc9b61}
+.action-button.race-action{background:linear-gradient(110deg,#263e33,#262832);border-color:#699f7c}
+.action-button.race-action:not(:disabled):hover{background:linear-gradient(110deg,#325143,#32383c);border-color:#a4d6a8}
+.race-action .class-action-icon{background:#213c31;border-color:#709e7b}
+.door-tag.trap,.door-tag.rift{border-color:#c88486;color:#f5a5a1}
+.door-tag.shrine{border-color:#b5a4d5;color:#dfc5ff}
+.door-tag.forge{border-color:#cb9464;color:#ffd4a0}
+.door-tag.camp{border-color:#88bd9e;color:#bce5bd}
+.door-card.trap .route-risk>strong,.door-card.rift .route-risk>strong{color:#f4aa9d!important}
+.door-card.camp .route-risk>strong{color:#bce1bb!important}
+.path-item i.trap,.path-item i.rift{background:#894d59;border-color:#da9498}
+.path-item i.shrine{background:#655083;border-color:#c6abed}
+.path-item i.forge{background:#946a38;border-color:#dab170}
+.path-item i.camp{background:#416744;border-color:#a1ca97}
+.turn-feedback .feedback-card.revealed .feedback-controls #feedback-close{border-color:#e1c68f}

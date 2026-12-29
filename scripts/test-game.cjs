@@ -252,6 +252,9 @@ test('Campaign victory records final guardian, unlocks Ascendant, and does not d
  // Set up the last gate to test the real (non-dev) completion and persistence path.
  e.run.floor=35;e.run.defeatedBosses=['gravewarden','astral-architect'];e._route();action(e,o=>o.kind==='boss');
  e.run.combat.hp=1;
+ // This fixture isolates real completion persistence, not whether a level-3 hero wins a floor-36 fight.
+ // Stub the fixture's dice only; normal non-dev save and achievement paths remain exercised.
+ e._die=n=>n;
  for(let n=0;n<12&&e.run.phase==='combat';n++)action(e,o=>o.id==='special'||o.id==='attack');
  assert.equal(e.run.phase,'victory');assert.equal(e.meta.campaignWins,1);assert.equal(e.meta.ascendantUnlocked,true);
  assert.equal(e.getView().summary.bosses.length,3);assert.equal(e.getView().summary.ascendantUnlocked,true);

@@ -1,7 +1,7 @@
 # The Ashen Spire
 An original D&D-inspired turn-based roguelite, independent of The Long Night campaign.
 
-**v0.5** extends new expeditions to 36 shifting floors across three twelve-floor acts. Choose combat, discoveries, rest and treasure, defeat three milestone guardians, and unlock the Ascendant challenge. Legacy ten- and fifteen-floor saves retain their original campaign lengths if imported into their original save namespace. Create your own character and build around relics, equipment and allies. Run and permanent unlocks stay local to the browser. The release and test builds use separate storage namespaces.
+**v0.6** adds distinct class and ancestry mechanics, more varied rooms, player-paced results, and action-specific audio. v0.5 extended new expeditions to 36 shifting floors across three twelve-floor acts. Choose combat, discoveries, rest and treasure, defeat three milestone guardians, and unlock the Ascendant challenge. Legacy ten- and fifteen-floor saves retain their original campaign lengths if imported into their original save namespace. Create your own character and build around relics, equipment and allies. Run and permanent unlocks stay local to the browser. The release and test builds use separate storage namespaces.
 
 ## Play locally
 No dependencies or build step. From the repository root:
@@ -89,3 +89,22 @@ The second command runs 30 deterministic expeditions per class (240 total) again
 - The balance sample used 256 unforced seeded expeditions: 123 wins (48.0%), zero stalled runs. Simulation results are not human win-rate predictions; Rogue in particular needs ongoing playtesting.
 
 - Original class-and-race-specific character portraits for all 128 combinations, shared between creation, the character panel, and combat feedback.
+
+## v0.6 — Paths & identities (test build)
+
+- New trapped passages, ancient shrines, runic forges, traveler camps and unstable rifts add new decisions alongside the existing combat, rest, merchant, event and treasure rooms. Six original panoramic illustrations distinguish the new categories and vault.
+- Eight classes have additional tactical identities, and all sixteen ancestries have gameplay traits. Clerics have self-healing, including outside combat. The new mechanics also apply to imported legacy campaigns without changing their total floor counts.
+- Dice still animate automatically, but every result waits for the player to choose Next action or Continue. Skip sequence and Escape are still available when the player chooses to use them.
+- Party and ancestry details are inspectable; custom help tooltips no longer compete with browser-native title tooltips.
+- Twelve new original action sound effects cover blades, blunt weapons, bows, daggers, multiple spell schools, healing and enemy attacks. The Animation Lab includes individual previews, and the SFX toggle applies to them.
+- This build uses the isolated test save namespace. The production branch and its saves remain separate.
+
+Run the engine and UI regression checks before merging:
+
+```sh
+node scripts/test-game.cjs
+node scripts/test-classes-v6.cjs
+node scripts/test-rooms-v6.cjs
+node scripts/test-assets-v6.cjs
+node scripts/test-ui-v6.cjs
+```

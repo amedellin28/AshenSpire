@@ -80,33 +80,33 @@ globalThis.SPIRE_CONTENT = {
   ],
 
   races: {
-    Human: {desc:'Resourceful climbers who adapt when the Spire changes around them. +1 to every score.',bonus:[1,1,1,1,1,1]},
-    Elf: {desc:'Keen-eyed wanderers whose instincts remain sharp in the dark. +2 DEX, +1 WIS.',bonus:[0,2,0,0,1,0]},
-    Dwarf: {desc:'Steadfast craftfolk raised among deep stone and hard work. +2 CON, +1 STR.',bonus:[1,0,2,0,0,0]},
-    Orc: {desc:'Powerful nomads who treat impossible climbs as trials of strength. +2 STR, +1 CON.',bonus:[2,0,1,0,0,0]},
-    Halfling: {desc:'Quick-footed travelers with the confidence to speak to dangerous strangers. +2 DEX, +1 CHA.',bonus:[0,2,0,0,0,1]},
-    Gnome: {desc:'Inventive scholars who see possibility in every broken mechanism. +2 INT, +1 DEX.',bonus:[0,1,0,2,0,0]},
-    'Half-Elf': {desc:'Diplomats and wanderers with a talent for understanding others. +2 CHA, +1 DEX, +1 WIS.',bonus:[0,1,0,0,1,2]},
-    'Half-Orc': {desc:'Resilient explorers whose determination rarely falters. +2 STR, +1 CON.',bonus:[2,0,1,0,0,0]},
-    Infernal: {desc:'Heirs to distant elemental pacts, familiar with dangerous bargains. +2 CHA, +1 INT.',bonus:[0,0,0,1,0,2]},
-    Dragonkin: {desc:'Proud scaled folk with the presence and strength of ancient legends. +2 STR, +1 CHA.',bonus:[2,0,0,0,0,1]},
-    Goblin: {desc:'Ingenious scavengers who move through spaces others cannot reach. +2 DEX, +1 INT.',bonus:[0,2,0,1,0,0]},
-    Aetherborn: {desc:'Mortals touched by wandering starlight, sensitive to magic and spirits. +2 WIS, +1 CHA.',bonus:[0,0,0,0,2,1]},
-    Catfolk: {desc:'Patient hunters who trust balance, timing and a vigilant eye. +2 DEX, +1 WIS.',bonus:[0,2,0,0,1,0]},
-    Corvakin: {desc:'Feathered collectors of stories and secrets. +2 INT, +1 WIS.',bonus:[0,0,0,2,1,0]},
-    Stoneblood: {desc:'Broad-shouldered descendants of mountain guardians. +2 CON, +1 STR.',bonus:[1,0,2,0,0,0]},
-    Feykin: {desc:'Otherworldly wanderers able to charm their way past the unexpected. +2 CHA, +1 DEX.',bonus:[0,1,0,0,0,2]}
+    Human: {desc:'Resourceful climbers who adapt when the Spire changes around them. +1 to every score.',bonus:[1,1,1,1,1,1],trait:{"name":"Adaptable","description":"+1 to all ability checks."}},
+    Elf: {desc:'Keen-eyed wanderers whose instincts remain sharp in the dark. +2 DEX, +1 WIS.',bonus:[0,2,0,0,1,0],trait:{"name":"Keen Senses","description":"+2 to Dexterity and Wisdom ability checks."}},
+    Dwarf: {desc:'Steadfast craftfolk raised among deep stone and hard work. +2 CON, +1 STR.',bonus:[1,0,2,0,0,0],trait:{"name":"Stone Endurance","description":"Take 2 less damage from heavy enemy strikes (minimum 0)."}},
+    Orc: {desc:'Powerful nomads who treat impossible climbs as trials of strength. +2 STR, +1 CON.',bonus:[2,0,1,0,0,0],trait:{"name":"First Blood","description":"Your first successful attack each encounter deals +3 damage."}},
+    Halfling: {desc:'Quick-footed travelers with the confidence to speak to dangerous strangers. +2 DEX, +1 CHA.',bonus:[0,2,0,0,0,1],trait:{"name":"Lucky","description":"Reroll your first natural 1 on an attack or ability check in each room."}},
+    Gnome: {desc:'Inventive scholars who see possibility in every broken mechanism. +2 INT, +1 DEX.',bonus:[0,1,0,2,0,0],trait:{"name":"Ingenious Mind","description":"+3 to Intelligence ability checks."}},
+    'Half-Elf': {desc:'Diplomats and wanderers with a talent for understanding others. +2 CHA, +1 DEX, +1 WIS.',bonus:[0,1,0,0,1,2],trait:{"name":"Silver Tongue","description":"+2 to Charisma ability checks."}},
+    'Half-Orc': {desc:'Resilient explorers whose determination rarely falters. +2 STR, +1 CON.',bonus:[2,0,1,0,0,0],trait:{"name":"Relentless Endurance","description":"Once per expedition, survive a lethal blow at 1 HP."}},
+    Infernal: {desc:'Heirs to distant elemental pacts, familiar with dangerous bargains. +2 CHA, +1 INT.',bonus:[0,0,0,1,0,2],trait:{"name":"Ashborn","description":"Reduce each gain of corruption by 1 (minimum 0)."}},
+    Dragonkin: {desc:'Proud scaled folk with the presence and strength of ancient legends. +2 STR, +1 CHA.',bonus:[2,0,0,0,0,1],trait:{"name":"Ember Breath","description":"Once per encounter, spend 1 Resolve to breathe fire. Uses Constitution rather than your class attack ability.","active":true}},
+    Goblin: {desc:'Ingenious scavengers who move through spaces others cannot reach. +2 DEX, +1 INT.',bonus:[0,2,0,1,0,0],trait:{"name":"Nimble Escape","description":"Gain +3 AC against the first physical enemy strike that targets you each encounter."}},
+    Aetherborn: {desc:'Mortals touched by wandering starlight, sensitive to magic and spirits. +2 WIS, +1 CHA.',bonus:[0,0,0,0,2,1],trait:{"name":"Astral Reservoir","description":"Recover 1 additional Resolve after every combat victory."}},
+    Catfolk: {desc:'Patient hunters who trust balance, timing and a vigilant eye. +2 DEX, +1 WIS.',bonus:[0,2,0,0,1,0],trait:{"name":"Pouncing Strike","description":"Critical hits with class and weapon attacks deal +3 extra damage."}},
+    Corvakin: {desc:'Feathered collectors of stories and secrets. +2 INT, +1 WIS.',bonus:[0,0,0,2,1,0],trait:{"name":"Glitterfinder","description":"Collect 3 extra gold after each combat victory."}},
+    Stoneblood: {desc:'Broad-shouldered descendants of mountain guardians. +2 CON, +1 STR.',bonus:[1,0,2,0,0,0],trait:{"name":"Granite Hide","description":"Take 1 less damage from physical strikes while guarded (minimum 0)."}},
+    Feykin: {desc:'Otherworldly wanderers able to charm their way past the unexpected. +2 CHA, +1 DEX.',bonus:[0,1,0,0,0,2],trait:{"name":"Fey Glamour","description":"Once per encounter, compel the enemy to lose its next response (even dread). Your allies may still attack.","active":true}}
   },
 
   classes: {
-    Fighter:{desc:'A stalwart weaponmaster who turns an enemy’s attack into their own opening. Shield Break protects you after striking; Brace & Riposte rewards anticipating a dangerous blow.',hp:30,ac:16,stat:'STR',weapon:'Longsword',weaponArt:'art/items/starter-fighter.webp',skill:'Shield Break',damage:12,ability:'Strike with steel and prepare to guard against the enemy’s retaliation.',summon:{name:'Iron Bulwark',hp:12,damage:4,art:'art/iron-sentinel.webp'}},
-    Ranger:{desc:'An agile hunter who marks prey to coordinate their own and their allies’ attacks. Hunter’s Volley capitalizes on a dangerous opening.',hp:27,ac:15,stat:'DEX',weapon:'Longbow',weaponArt:'art/items/starter-ranger.webp',skill:'Pinning Shot',damage:13,ability:'A focused attack; mark the target on hit, giving you +2 to hit and allies +2 damage.',summon:{name:'Mist Antler',hp:12,damage:4,art:'art/spectral-stag.webp'}},
-    Rogue:{desc:'A precise skirmisher who exposes weaknesses before finishing the job. Smoke Step helps the Rogue escape when threatened.',hp:24,ac:14,stat:'DEX',weapon:'Twin daggers',weaponArt:'art/items/starter-rogue.webp',skill:'Veiled Strike',damage:14,ability:'A highly accurate attack; expose the target on hit for +2 on your next attack roll.',summon:{name:'Gloam Familiar',hp:10,damage:5,art:'art/shadow-familiar.webp'}},
-    Cleric:{desc:'A devoted protector who combines radiant offense with recovery. Mend & Ward protects you when the tower closes in.',hp:26,ac:15,stat:'WIS',weapon:'Iron mace',weaponArt:'art/items/starter-cleric.webp',skill:'Votive Flame',damage:11,ability:'Deal radiant damage, heal 3 on hit, and restore 2 resolve.',summon:{name:'Votive Wisp',hp:12,damage:4,art:'art/dawn-wisp.webp'}},
-    Wizard:{desc:'A scholar who deals heavy spell damage and deflects retaliation. Arcane Ward offers defense when an enemy prepares to punish you.',hp:24,ac:13,stat:'INT',weapon:'Runed staff',weaponArt:'art/items/starter-wizard.webp',skill:'Glassbolt',damage:17,ability:'A high-damage spell with +5 to hit.',summon:{name:'Cinder Elemental',hp:11,damage:6,art:'art/ember-elemental.webp'}},
-    Warlock:{desc:'A pact-bound spellcaster who accepts corruption for exceptional damage and recovery. Blood Pact draws power from forbidden forces.',hp:26,ac:14,stat:'CHA',weapon:'Pact blade',weaponArt:'art/items/starter-warlock.webp',skill:'Black Sun',damage:17,ability:'Spend 1 resolve and gain 2 corruption to cast. A hit refunds the resolve and heals 5 HP.',summon:{name:'Veilbound Shade',hp:13,damage:6,art:'art/bound-shade.webp'}},
-    Paladin:{desc:'An oathsworn champion combining steel and sustain. Consecrate protects the oathkeeper when they need to stand their ground.',hp:30,ac:16,stat:'STR',weapon:'Greatsword',weaponArt:'art/items/starter-paladin.webp',skill:'Oathfire',damage:13,ability:'Deliver a heavy strike and heal 6 on hit.',summon:{name:'Oathforged Guardian',hp:15,damage:4,art:'art/oath-guardian.webp'}},
-    Bard:{desc:'An inspiring adventurer who supports allies and bends fortune. Anthem of Courage emboldens the party at a crucial moment.',hp:26,ac:14,stat:'CHA',weapon:'Rapier',weaponArt:'art/items/starter-bard.webp',skill:'Resonant Verse',damage:12,ability:'Strike with magical verse, restore 2 resolve, and inspire allied attacks on hit.',summon:{name:'Harmonic Echo',hp:11,damage:5,art:'art/echo-spirit.webp'}}
+    Fighter:{desc:"A weaponmaster who thrives on trading blows. Each successful attack and deliberate Guard builds Momentum. Use it to deliver a guarded Driving Assault, or prepare a riposte.",hp:30,ac:16,stat:'STR',weapon:'Longsword',weaponArt:'art/items/starter-fighter.webp',skill:'Shield Break',damage:12,ability:'Strike with steel and prepare to guard against the enemy’s retaliation.',summon:{name:'Iron Bulwark',hp:12,damage:4,art:'art/iron-sentinel.webp'},signature:{"name":"Driving Assault","description":"Build Momentum on successful attacks and when using Guard. Spend 2 for a punishing assault that guards you this turn.","resource":"Momentum"}},
+    Ranger:{desc:"A hunter who marks prey, traps pursuers and capitalizes on openings with Hunter’s Volley. Summoned and recruited allies capitalize on your marks.",hp:27,ac:15,stat:'DEX',weapon:'Longbow',weaponArt:'art/items/starter-ranger.webp',skill:'Pinning Shot',damage:13,ability:'A focused attack; mark the target on hit, giving you +2 to hit, +4 damage, and allies +2 damage.',summon:{name:'Mist Antler',hp:12,damage:4,art:'art/spectral-stag.webp'},signature:{"name":"Briar Snare","description":"Set a snare once per encounter for 1 Resolve, marking the enemy and guarding yourself. Its next physical strike has a −4 hit penalty."}},
+    Rogue:{desc:"A precision skirmisher built around openings, evasion and burst damage. Reveal a weakness with Veiled Strike or vanish in smoke, then exploit it with Backstab.",hp:24,ac:14,stat:'DEX',weapon:'Twin daggers',weaponArt:'art/items/starter-rogue.webp',skill:'Veiled Strike',damage:14,ability:'A highly accurate attack; expose the target on hit for +2 on your next attack roll.',summon:{name:'Gloam Familiar',hp:10,damage:5,art:'art/shadow-familiar.webp'},signature:{"name":"Backstab","description":"Requires an Exposed target or Hidden status; deal heavy precision damage, guard on hit, and consume that opening. No ability charge is spent."}},
+    Cleric:{desc:"A divine protector who sustains their own health without attacking. Cure Wounds restores HP on demand, Votive Flame restores Resolve, and Mend & Ward restores the whole party.",hp:26,ac:15,stat:'WIS',weapon:'Iron mace',weaponArt:'art/items/starter-cleric.webp',skill:'Votive Flame',damage:13,ability:'Deal radiant damage, heal 4 on hit, and restore 2 resolve.',summon:{name:'Votive Wisp',hp:12,damage:4,art:'art/dawn-wisp.webp'},signature:{"name":"Cure Wounds","description":"Spend 3 Resolve to heal yourself directly, no attack roll or potion needed. Also available before entering rooms."}},
+    Wizard:{desc:"An arcane scholar with distinct spell choices: Glassbolt is accurate, Cinder Orb applies damage over time, and Arcane Ward protects you and replenishes a spell use.",hp:24,ac:13,stat:'INT',weapon:'Runed staff',weaponArt:'art/items/starter-wizard.webp',skill:'Glassbolt',damage:17,ability:'A high-damage spell with +5 to hit.',summon:{name:'Cinder Elemental',hp:11,damage:6,art:'art/ember-elemental.webp'},signature:{"name":"Cinder Orb","description":"Spend 1 spell use and 2 Resolve to ignite a target on hit: burning embers damage it after your next two turns."}},
+    Warlock:{desc:"A pact caster who bargains with corruption and health. Witchmark weakens a foe for the entire battle, Black Sun drains life, and Blood Pact buys destructive power.",hp:26,ac:14,stat:'CHA',weapon:'Pact blade',weaponArt:'art/items/starter-warlock.webp',skill:'Black Sun',damage:17,ability:'Spend 1 resolve and gain 2 corruption to cast. A hit refunds the resolve and heals 6 HP.',summon:{name:'Veilbound Shade',hp:13,damage:6,art:'art/bound-shade.webp'},signature:{"name":"Witchmark","description":"Once per encounter, give up 4 HP and gain 4 corruption to hex the foe. All your hits gain +4 damage and its physical attacks lose 3 accuracy."}},
+    Paladin:{desc:"An oathsworn champion who builds Conviction through battle, spends it to judge the wicked and burns away corruption. Oathfire restores HP; Consecrate renews your oath.",hp:30,ac:16,stat:'STR',weapon:'Greatsword',weaponArt:'art/items/starter-paladin.webp',skill:'Oathfire',damage:13,ability:'Deliver a heavy strike and heal 6 on hit.',summon:{name:'Oathforged Guardian',hp:15,damage:4,art:'art/oath-guardian.webp'},signature:{"name":"Judgment","description":"Build Conviction on hits and Guard. Spend 2 to smite with holy power and remove 6 corruption, hit or miss.","resource":"Conviction"}},
+    Bard:{desc:"A battle musician who manipulates the action economy. Verses build Inspiration, which powers Discordant Cadence; Anthem of Courage inspires the expedition for the whole fight.",hp:26,ac:14,stat:'CHA',weapon:'Rapier',weaponArt:'art/items/starter-bard.webp',skill:'Resonant Verse',damage:12,ability:'Strike with magical verse, restore 2 resolve, and inspire allied attacks on hit.',summon:{name:'Harmonic Echo',hp:11,damage:5,art:'art/echo-spirit.webp'},signature:{"name":"Discordant Cadence","description":"Spend 1 Inspiration to heal allies by 3 HP and impose a −5 hit penalty on the next physical enemy response.","resource":"Inspiration"}}
   },
 
   backgrounds: {
@@ -247,11 +247,125 @@ globalThis.SPIRE_CONTENT = {
     event:{label:'Unmarked door',desc:'A strange encounter may offer a bargain, discovery, or difficult choice.',art:'art/mystery.webp'},
     merchant:{label:'Traveling merchant',desc:'Spend gold on supplies, weapons, armor or artifacts.',art:'art/bazaar.webp'},
     rest:{label:'Sanctuary',desc:'A brief refuge. Choose how to prepare for the next ascent.',art:'art/sanctuary.webp'},
-    treasure:{label:'Sealed vault',desc:'Discover equipment or a relic that can change your build.',art:'art/treasure.webp'},
+    treasure:{label:'Sealed vault',desc:'Discover equipment or a relic that can change your build.',art:'art/room-vault.webp'},
+    trap:{label:'Trapped passage',desc:'A visible hazard. Test an ability to cross and recover supplies, or take a safe detour.',art:'art/room-trap.webp'},
+    shrine:{label:'Ancient shrine',desc:'Choose one offering, blessing or cleansing ritual.',art:'art/room-shrine.webp'},
+    forge:{label:'Runic forge',desc:'Reforge an eligible item with a genuine upgrade, or salvage materials.',art:'art/room-forge.webp'},
+    camp:{label:'Traveler camp',desc:'Meet living climbers, tend allies or recruit a companion.',art:'art/room-camp.webp'},
+    rift:{label:'Unstable rift',desc:'Tempt the tower for power, at the risk of injury or corruption.',art:'art/room-rift.webp'},
     boss:{label:'Guardian gate',desc:'The next stair is sealed. Defeat the floor guardian to continue.',art:'art/forge.webp'}
   },
 
   events: [
+    {
+      id:'trap-counterweight',roomKind:'trap',minFloor:2,maxFloor:36,legacyMinFloor:2,legacyMaxFloor:15,title:'The Counterweight Passage',art:'art/room-trap.webp',
+      preview:'A mechanism of swinging iron and weighted plates guards a supply niche.',
+      story:'Huge iron pendulums swing through the landing. A brass latch controls the chains, and behind them a previous climber has dropped a sealed supply case. The movement is regular enough to study, but the clockwork grows louder.',
+      options:[
+        {label:'Time the crossing',description:'Agility check. Success: 1 draught, 10 gold and 15 XP. Failure: lose 7 HP.',stat:'DEX',dc:13,success:{story:'You slip between the pendulums and recover the abandoned emergency case.',potions:1,gold:10,xp:15},failure:{story:'An iron weight clips your shoulder. You reach the far stair bruised and empty-handed.',hp:-7}},
+        {label:'Jam the counterweight',description:'Strength check. Success: 16 gold and 18 XP. Failure: lose 6 HP and 1 resolve.',stat:'STR',dc:13,success:{story:'You brace the chain until the weights lock. In the niche you find a purse and the old mechanism grinds to silence.',gold:16,xp:18},failure:{story:'The chain whips free. You scramble out with bruises and shaken nerves.',hp:-6,resolve:-1}},
+        {label:'Spend a draught to lubricate the latch',description:'Safe bypass. Sacrifice 1 draught and recover 5 gold.',effect:{story:'The oil-like liquid loosens the gears long enough for a cautious crossing. A coin pouch lies beside the latch.',potions:-1,gold:5}},
+        {label:'Find the service stairs',description:'Safe detour. No reward.',effect:{story:'You trace a narrow maintenance stair around the machinery, leaving the supplies behind.'}}
+      ]
+    },
+    {
+      id:'trap-glass-lattice',roomKind:'trap',minFloor:4,maxFloor:36,legacyMinFloor:3,legacyMaxFloor:15,title:'The Glass Lattice',art:'art/room-trap.webp',
+      preview:'Luminous threads and dart slits surround a locked alchemist’s case.',
+      story:'A geometric lattice of thin glass threads spans the room. Each thread is attached to a spring-loaded dart slit. At its center lies a weathered alchemist’s case. You can disarm the mechanism, finesse the crossing, or retreat.',
+      options:[
+        {label:'Disarm the trigger runes',description:'Intelligence check. Success: 2 draughts and 18 XP. Failure: lose 8 HP.',stat:'INT',dc:14,success:{story:'You identify three false threads and disconnect them in the correct order. The case opens on two intact draughts.',potions:2,xp:18},failure:{story:'A hidden trigger snaps. The darts graze you before you duck out of their path.',hp:-8}},
+        {label:'Thread the gaps',description:'Dexterity check. Success: 14 gold and 16 XP. Failure: lose 7 HP and gain 4 corruption.',stat:'DEX',dc:14,success:{story:'You weave through the maze, reaching a hidden purse without disturbing a single thread.',gold:14,xp:16},failure:{story:'A thread snaps and the slits exhale a violet vapor. You escape, wounded and marked.',hp:-7,corruption:4}},
+        {label:'Take the outer corridor',description:'Safe detour. No reward.',effect:{story:'You leave the glass lattice untouched and take the outer steps.'}}
+      ]
+    },
+    {
+      id:'shrine-amber-oath',roomKind:'shrine',minFloor:2,maxFloor:36,legacyMinFloor:2,legacyMaxFloor:15,title:'The Amber Oath',art:'art/room-shrine.webp',
+      preview:'Ancient warding candles accept an offering in exchange for genuine cleansing or recovery.',
+      story:'Wax seals an amber statue from head to toe. Its pedestal demands an offering, not obedience: relinquish coin, vitality or a measure of your spirit, and the warmth may follow you up the Spire.',
+      options:[
+        {label:'Make a coin offering',description:'Spend 8 gold to restore 22% max HP and reduce corruption by 8.',effect:{story:'The statue’s wax melts into a pool of amber light. Your wounds knit and the Spire’s whispers recede.',gold:-8,hpPercent:22,corruption:-8}},
+        {label:'Offer a blood-marked oath',description:'Lose 4 HP in exchange for 5 resolve and 15 corruption removed. Requires more than 4 HP.',safeHP:4,effect:{story:'A single drop of blood hisses on the pedestal. Your thoughts become your own again.',hp:-4,resolve:5,corruption:-15}},
+        {label:'Study the prayer',description:'Wisdom check. Success: 3 resolve and 18 XP. Failure: lose 2 resolve.',stat:'WIS',dc:12,success:{story:'You decipher a prayer to the first climbers, who never gave their names to the tower.',resolve:3,xp:18},failure:{story:'The prayer changes as you read it. You turn away from its insistent voice.',resolve:-2}},
+        {label:'Leave the altar untouched',description:'Proceed without offering anything.',effect:{story:'You bow to the little flame and continue.'}}
+      ]
+    },
+    {
+      id:'shrine-star-font',roomKind:'shrine',minFloor:6,maxFloor:36,legacyMinFloor:4,legacyMaxFloor:15,title:'The Font of Falling Stars',art:'art/room-shrine.webp',
+      preview:'A fractured star font holds healing water, but its three basins cannot all be claimed.',
+      story:'Silver droplets rise from a basin rather than fall into it. The font is divided into three channels, each lit by a different constellation. Only one channel will remain open once the others are disturbed.',
+      options:[
+        {label:'Restore the damaged basin',description:'Spend 2 resolve to restore 30% max HP and heal each ally by 6 HP.',effect:{story:'You hold the fracture together as the silver water flows. Its warmth extends to those traveling with you.',resolve:-2,hpPercent:30,healAllies:6}},
+        {label:'Drink from the silent channel',description:'Wisdom check. Success: 4 resolve, 12 corruption removed. Failure: gain 6 corruption.',stat:'WIS',dc:13,success:{story:'You drink in silence, and the false stars fade from the corners of your sight.',resolve:4,corruption:-12},failure:{story:'The water reflects a starless sky. Its strange memory settles behind your eyes.',corruption:6}},
+        {label:'Bottle a little water',description:'Spend 6 gold to gain 2 draughts.',effect:{story:'You leave two empty oil vials in the font and seal the two measures of luminous water.',gold:-6,potions:2}},
+        {label:'Pass without drinking',description:'Let the font remain undisturbed.',effect:{story:'The constellations continue their slow procession as you leave.'}}
+      ]
+    },
+    {
+      id:'forge-ember-anvil',roomKind:'forge',minFloor:2,maxFloor:36,legacyMinFloor:2,legacyMaxFloor:15,title:'The Ember-Smith’s Anvil',art:'art/room-forge.webp',
+      preview:'An unattended anvil can refashion your equipment once, with guaranteed stat improvements when available.',
+      story:'A smith’s bellows breathe on their own. Slabs of dormant ember-steel lie next to a scaled hammer. The anvil will accept your current equipment and a small offering, forging a superior piece if one suits your class.',
+      options:[
+        {label:'Reforge your weapon',description:'Replace your weapon with a guaranteed non-downgrade from the forge stock for the displayed price.',forgeSlot:'weapon',effect:{}},
+        {label:'Reforge your armor',description:'Replace your armor with a guaranteed non-downgrade from the forge stock for the displayed price.',forgeSlot:'armor',effect:{}},
+        {label:'Salvage the loose metal',description:'Gain 8 gold and 8 XP instead of crafting.',effect:{story:'You sort the discarded filings and take the usable metal for later trade.',gold:8,xp:8}},
+        {label:'Leave the forge',description:'Save your resources and keep all equipment.',effect:{story:'You set your tools down and let the bellows fall still.'}}
+      ]
+    },
+    {
+      id:'forge-glasswright',roomKind:'forge',minFloor:7,maxFloor:36,legacyMinFloor:4,legacyMaxFloor:15,title:'The Glasswright’s Crucible',art:'art/room-forge.webp',
+      preview:'A rune-powered forge offers equipment upgrades by trading mental stamina instead of coin.',
+      story:'The crucible burns cold. Glass molds of weapons and armor shape themselves when touched, reflecting the gear you already carry. A tiny plaque warns that the process draws power from the mind rather than the furnace.',
+      options:[
+        {label:'Imbue your weapon',description:'Trade 5 resolve for the displayed non-downgrade weapon.',forgeSlot:'weapon',forgeResolve:5,effect:{}},
+        {label:'Imbue your armor',description:'Trade 5 resolve for the displayed non-downgrade armor.',forgeSlot:'armor',forgeResolve:5,effect:{}},
+        {label:'Collect spare alchemical glass',description:'Intelligence check. Success: 1 draught and 12 XP. Failure: lose 3 resolve.',stat:'INT',dc:13,success:{story:'The folds of glass reveal a sealed alchemical vessel. You pocket it safely.',potions:1,xp:12},failure:{story:'The glass shivers and absorbs a fragment of your concentration.',resolve:-3}},
+        {label:'Keep the crucible dormant',description:'Leave safely without a trade.',effect:{story:'Your reflection fades from the molds as you return to the stair.'}}
+      ]
+    },
+    {
+      id:'camp-travelers-rest',roomKind:'camp',minFloor:2,maxFloor:36,legacyMinFloor:2,legacyMaxFloor:15,title:'The Wayfarers’ Camp',art:'art/room-camp.webp',
+      preview:'Fellow climbers share news, healing, and a chance to recruit a scout.',
+      story:'The smell of roasted roots leads you to a canvas shelter between two pillars. A scout checks the tripwires while a weary traveler warms their hands by a brazier. The camp can spare a little food, or you might convince the scout to join your climb.',
+      options:[
+        {label:'Buy a warm meal for the party',description:'Spend 7 gold. Restore 15% max HP and heal each ally by 8 HP.',effect:{story:'You share the meal and a few stories, tending the wounds of everyone traveling with you.',gold:-7,hpPercent:15,healAllies:8}},
+        {label:'Invite the scout to travel together',description:'Charisma check. Success: recruit a scout and gain 15 XP. Failure: no loss. Requires an open companion slot or the scout already in party.',stat:'CHA',dc:13,success:{story:'The scout packs their little shelter. They agree to watch for danger on the upper steps.',companion:'scout',xp:15},failure:{story:'The scout decides to protect the camp instead. They wish you a safe ascent.'}},
+        {label:'Trade one draught for provisions',description:'Spend 1 draught and recover 6 resolve.',effect:{story:'The healer gratefully accepts the medicine. A peaceful meal restores your confidence.',potions:-1,resolve:6}},
+        {label:'Continue without disturbing them',description:'Leave the camp safely.',effect:{story:'You leave the travelers to their rest and follow the marked trail.'}}
+      ]
+    },
+    {
+      id:'camp-lantern-dogs',roomKind:'camp',minFloor:4,maxFloor:36,legacyMinFloor:3,legacyMaxFloor:15,title:'The Lantern-Keeper’s Post',art:'art/room-camp.webp',
+      preview:'A lantern-keeper tends a loyal hound, supplies, and a refuge for your companions.',
+      story:'A retired expedition keeper mends a cracked lantern beneath a patched awning. A patient hound lies across the stair, watching your boots. Beside them are clean bandages and a small kit of dried herbs.',
+      options:[
+        {label:'Win the hound’s trust',description:'Wisdom check. Success: recruit a hound and gain 12 XP (replaces your active pet). Failure: no loss.',stat:'WIS',dc:12,success:{story:'The hound sniffs your glove and curls its tail. It trots willingly beside you as the keeper opens the gate.',pet:'hound',xp:12},failure:{story:'The hound settles back to sleep. You smile at the keeper and give the animal space.'}},
+        {label:'Pay for a party dressing',description:'Spend 9 gold to heal each ally by 12 HP and gain 1 draught.',effect:{story:'The keeper cleans wounds, changes bandages, and tops off your emergency flask.',gold:-9,healAllies:12,potions:1}},
+        {label:'Help mend the light',description:'Intelligence check. Success: 12 gold and 15 XP. Failure: no loss.',stat:'INT',dc:11,success:{story:'The repaired lantern burns steadily. The keeper rewards you with a few coins.',gold:12,xp:15},failure:{story:'The wick refuses to catch. The keeper thanks you for trying anyway.'}},
+        {label:'Wish them well',description:'Continue safely without a trade.',effect:{story:'The keeper raises a lantern in farewell and you climb toward the light above.'}}
+      ]
+    },
+    {
+      id:'rift-unmade-star',roomKind:'rift',minFloor:3,maxFloor:36,legacyMinFloor:2,legacyMaxFloor:15,title:'The Unmade Star',art:'art/room-rift.webp',
+      preview:'An unstable breach offers powerful relics or currency, at a cost in corruption.',
+      story:'A tear opens in the air. Behind it a star collapses without heat or sound, shedding glimmers like flakes of gold. You sense it will grant a gift to anyone willing to take a piece of its impossible geometry with them.',
+      options:[
+        {label:'Reach through the breach',description:'Constitution check. Success: a random relic (or 8 gold if none remains), 6 corruption and 20 XP. Failure: lose 9 HP and gain 10 corruption.',stat:'CON',dc:14,success:{story:'Your hand emerges with an impossible artifact, still humming in the colors of the collapsed star.',relic:true,corruption:6,xp:20},failure:{story:'The collapsing light pulls against your arm. You wrench free with a burning mark.',hp:-9,corruption:10}},
+        {label:'Bind the breach',description:'Intelligence check. Success: 18 gold, 2 resolve, 12 XP. Failure: gain 6 corruption and lose 2 resolve.',stat:'INT',dc:14,success:{story:'You sketch the counter-rune. A final shower of coins falls onto the stone as the breach closes.',gold:18,resolve:2,xp:12},failure:{story:'The rune twists back toward you before collapsing. Something whispers at the edge of your hearing.',corruption:6,resolve:-2}},
+        {label:'Accept a shard without bargaining',description:'Gain 12 gold and 7 corruption, guaranteed.',effect:{story:'A shard settles in your palm, turning to gold as a cold thread of the tower passes into you.',gold:12,corruption:7}},
+        {label:'Seal the door behind you',description:'Stay clear of the breach. No reward.',effect:{story:'You pull the door closed to contain the strange light and continue climbing.'}}
+      ]
+    },
+    {
+      id:'rift-whispering-mirror',roomKind:'rift',minFloor:7,maxFloor:36,legacyMinFloor:4,legacyMaxFloor:15,title:'The Whispering Threshold',art:'art/room-rift.webp',
+      preview:'A shadowy threshold trades your health or resolve for an uncertain supernatural boon.',
+      story:'Through a violet doorway you see a version of the Spire built from black glass. Your reflection stands a little too close, holding an amulet with a missing stone. It gives you a choice: sacrifice an ounce of your own strength or force the threshold apart.',
+      options:[
+        {label:'Offer a spark of life for its relic',description:'Lose 8 HP, gain 1 random relic (or 8 gold if none remains) and 5 corruption. Requires more than 8 HP.',effect:{story:'Your reflection presses the amulet through the threshold. It leaves a scar of cold light on your palm.',hp:-8,relic:true,corruption:5},safeHP:8},
+        {label:'Refuse the reflection’s claim',description:'Charisma check. Success: 4 resolve and 16 XP. Failure: lose 4 resolve and gain 6 corruption.',stat:'CHA',dc:14,success:{story:'You speak your own name with conviction. The reflection loses its shape, and the stair returns.',resolve:4,xp:16},failure:{story:'For a heartbeat the reflection speaks first. You escape, but the echo troubles your concentration.',resolve:-4,corruption:6}},
+        {label:'Barter away your concentration',description:'Spend 3 resolve and gain 16 gold.',effect:{story:'You forget a familiar rhyme; in exchange the threshold leaves a stack of tarnished coins.',resolve:-3,gold:16}},
+        {label:'Walk past the threshold',description:'Avoid the reflection. No reward.',effect:{story:'You keep your eyes fixed on the stone until the doorway vanishes behind you.'}}
+      ]
+    },
     {
       id:'inverted-bridge',minFloor:1,maxFloor:22,legacyMinFloor:1,legacyMaxFloor:9,title:'The Inverted Bridge',art:'art/crypts.webp',
       story:'A bridge stretches over a bottomless cistern, but the stones hang upside down from enormous chains. A brass strongbox is secured to the middle span. As the mechanism ticks, individual stones turn and lock into new positions. You have time for one attempt before the bridge slips out of reach.',
