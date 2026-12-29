@@ -78,7 +78,7 @@ test('A complete sixty-floor sandbox climb defeats all five bosses and reaches t
   else if(v.phase==='combat'){if(e.run.combat.kind==='boss')bosses.add(e.run.combat.id);e.devRefill();e.devRoll(20);action(e,o=>o.id==='special'||o.id==='attack')}
   else if(v.phase==='reward'||v.phase==='treasure')action(e,o=>o.id.startsWith('reward-relic-')||o.id==='reward-supplies');
   else if(v.phase==='event'){e.devRoll('pass');action(e,o=>o.id.startsWith('event-'))}
-  else if(v.phase==='levelup')action(e,o=>o.id.startsWith('perk-'));
+  else if(v.phase==='levelup')action(e,o=>o.id.startsWith('perk-')||o.id.startsWith('feat-'));
   else if(v.phase==='merchant'||v.phase==='rest')action(e,o=>o.id==='continue');
   else assert.fail('Unexpected phase '+v.phase);
  }

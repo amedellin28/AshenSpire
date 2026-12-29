@@ -39,6 +39,62 @@
     purification:{name:'Purifying Spirit',desc:'Remove 2 corruption after each combat victory.',maxRank:2,minLevel:12,expandedOnly:true},
     medicine:{name:'Draught Mastery',desc:'Restore an extra 3 HP each time you drink a healing draught.',maxRank:2,minLevel:12,expandedOnly:true}
   };
+  // Milestone talents belong to your class; feats are a separate, one-time
+  // decision at the tabletop-inspired levels 4, 8, 12 and 16.
+  const FEAT_LEVELS=[4,8,12,16];
+  const CLASS_FEATURES={
+    Fighter:[
+      {id:'second-wind',level:5,name:'Second Wind',description:'Your first Shield Break each battle restores up to 4 HP, even on a miss.'},
+      {id:'combat-superiority',level:9,name:'Combat Superiority',description:'Shield Break and your signature attack each deal 3 extra damage.'},
+      {id:'veteran-momentum',level:13,name:'Veteran’s Momentum',description:'Begin every battle with 1 Momentum.'}
+    ],
+    Ranger:[
+      {id:'deadly-quarry',level:5,name:'Deadly Quarry',description:'Marked prey takes 2 additional damage from your attacks.'},
+      {id:'volley-expert',level:9,name:'Volley Expert',description:'Hunter’s Volley deals 5 additional damage.'},
+      {id:'relentless-pursuit',level:13,name:'Relentless Pursuit',description:'Restore 3 HP and 2 extra Resolve after every combat victory.'}
+    ],
+    Rogue:[
+      {id:'sneak-attack',level:5,name:'Expert Backstab',description:'Backstab deals 5 additional damage.'},
+      {id:'cunning-action',level:9,name:'Cunning Action',description:'Smoke Step costs 1 less Resolve (minimum 1).'},
+      {id:'uncanny-evasion',level:13,name:'Uncanny Evasion',description:'Reduce damage from guarded physical attacks against you by another 2.'}
+    ],
+    Cleric:[
+      {id:'blessed-restoration',level:5,name:'Blessed Restoration',description:'Cure Wounds heals 4 more HP; Votive Flame hits restore 2 extra HP.'},
+      {id:'channel-divinity',level:9,name:'Channel Divinity',description:'Cure Wounds costs 2 Resolve instead of 3, in and out of combat.'},
+      {id:'radiant-bulwark',level:13,name:'Radiant Bulwark',description:'Cure Wounds guards you against the enemy’s response.'}
+    ],
+    Wizard:[
+      {id:'empowered-evocation',level:5,name:'Empowered Evocation',description:'Glassbolt and Cinder Orb each deal 3 additional damage.'},
+      {id:'arcane-recovery',level:9,name:'Arcane Recovery',description:'Gain 1 additional spell use in every encounter.'},
+      {id:'sustained-flame',level:13,name:'Sustained Flame',description:'Cinder Orb burns for 4 damage across each of your next 3 actions instead of 3 across 2.'}
+    ],
+    Warlock:[
+      {id:'hunger-pact',level:5,name:'Hunger of the Pact',description:'Black Sun hits restore 3 additional HP.'},
+      {id:'eldritch-surge',level:9,name:'Eldritch Surge',description:'Witchmark grants +6 damage and inflicts −4 enemy physical hit instead of +4 and −3.'},
+      {id:'pact-mastery',level:13,name:'Pact Mastery',description:'Blood Pact empowers your next 3 attacks instead of 2.'}
+    ],
+    Paladin:[
+      {id:'aura-resolve',level:5,name:'Aura of Resolve',description:'Oathfire hits and Consecrate each restore 3 additional HP.'},
+      {id:'improved-smite',level:9,name:'Improved Divine Smite',description:'Judgment deals 6 additional damage and purges 8 corruption instead of 6.'},
+      {id:'unbroken-vow',level:13,name:'Unbroken Vow',description:'Begin every battle with 2 Conviction instead of 1.'}
+    ],
+    Bard:[
+      {id:'song-valor',level:5,name:'Song of Valor',description:'Anthem grants 2 extra damage to yourself and every ally.'},
+      {id:'font-inspiration',level:9,name:'Font of Inspiration',description:'Begin every battle with 2 Inspiration instead of 1.'},
+      {id:'beacon-hope',level:13,name:'Beacon of Hope',description:'Discordant Cadence heals allies for 6 HP and weakens the enemy’s next physical attack by 6 instead of 5.'}
+    ]
+  };
+  const FEATS={
+    tough:{name:'Tough',desc:'Gain 8 maximum HP and immediately restore 8 HP.'},
+    'mental-reserve':{name:'Mental Reserve',desc:'Gain 3 maximum Resolve and immediately restore 3 Resolve.'},
+    'skill-expert':{name:'Skill Expert',desc:'Gain +2 to all ability checks outside combat.'},
+    lucky:{name:'Fortune’s Favor',desc:'Reroll your first failed d20 per chamber. Stacks with a relic or racial reroll on a later check.'},
+    'defensive-duelist':{name:'Defensive Duelist',desc:'Guard grants +2 additional AC, and reduces guarded physical damage to you by 1 more.'},
+    'field-medic':{name:'Field Medic',desc:'Every healing draught restores 4 more HP. Receive 1 draught now.'},
+    'tactical-adept':{name:'Tactical Adept',desc:'Gain 1 extra class ability use per encounter. Your class technique costs 1 less Resolve (minimum 1).'},
+    'inspiring-leader':{name:'Inspiring Leader',desc:'Pets, companions and summons deal +2 damage on hit. Restore 3 HP to surviving permanent allies after each combat victory.'},
+    ability:{name:'Ability Improvement',desc:'Increase your class’s primary ability score by 2 (maximum 20).'}
+  };
   const defaults=()=>({runs:0,wins:0,campaignWins:0,ascendantWins:0,ascendantUnlocked:false,essence:0,bestFloor:0,unlockedRelics:[],lastCompleted:null});
   class SpireEngine {
     constructor(storage=globalThis.localStorage){
@@ -49,13 +105,14 @@
       this._unlock();
       const old=this._read(RUN_KEY);
       this.run=this._valid(old)?old:null;
+      this._migrateProgression();
       if(this.run?.combat)this.run.combat.classState={...this._newClassState(),...this.run.combat.classState};
       // Keep metadata idempotent if an ended run survived storage failure.
       if(this.run&&terminal(this.run.phase)&&!this.run.finalized)this._finish(this.run.phase,this.run.endReason||'The expedition ended.');
     }
     _read(key){try{return JSON.parse(this.storage?.getItem(key)||'null')}catch(_){return null}}
     _write(key,value){try{this.storage?.setItem(key,JSON.stringify(value));return true}catch(_){return false}}
-    _valid(r){return r&&r.version===1&&C()?.races[r.race]&&C()?.classes[r.class]&&C()?.backgrounds[r.background]&&Array.isArray(r.path)&&Array.isArray(r.base)&&r.base.length===6&&Array.isArray(r.relics)&&Array.isArray(r.doors)&&Array.isArray(r.companions)&&Array.isArray(r.stats)&&Array.isArray(r.log)&&[LEGACY_FLOORS,PREVIOUS_FLOORS,LONG_LEGACY_FLOORS,CAMPAIGN_FLOORS].includes(r.maxFloor)&&Number.isInteger(r.floor)&&r.floor>=0&&r.floor<=r.maxFloor&&Number.isFinite(r.hp)&&Number.isFinite(r.rng)&&['route','combat','event','merchant','rest','treasure','reward','levelup','victory','defeat'].includes(r.phase)&&(!(r.phase==='levelup')||(r.maxFloor!==LEGACY_FLOORS&&Number.isInteger(r.pendingPerks)&&r.pendingPerks>0))&&(!['combat'].includes(r.phase)||r.combat&&C()?.enemies[r.combat.id])}
+    _valid(r){return r&&r.version===1&&C()?.races[r.race]&&C()?.classes[r.class]&&C()?.backgrounds[r.background]&&Array.isArray(r.path)&&Array.isArray(r.base)&&r.base.length===6&&Array.isArray(r.relics)&&Array.isArray(r.doors)&&Array.isArray(r.companions)&&Array.isArray(r.stats)&&Array.isArray(r.log)&&[LEGACY_FLOORS,PREVIOUS_FLOORS,LONG_LEGACY_FLOORS,CAMPAIGN_FLOORS].includes(r.maxFloor)&&Number.isInteger(r.floor)&&r.floor>=0&&r.floor<=r.maxFloor&&Number.isFinite(r.hp)&&Number.isFinite(r.rng)&&['route','combat','event','merchant','rest','treasure','reward','levelup','victory','defeat'].includes(r.phase)&&(!(r.phase==='levelup')||(r.maxFloor!==LEGACY_FLOORS&&((Number.isInteger(r.pendingPerks)&&r.pendingPerks>0)||(r.maxFloor===CAMPAIGN_FLOORS&&Array.isArray(r.pendingFeats)&&r.pendingFeats.some(n=>FEAT_LEVELS.includes(n))))))&&(!['combat'].includes(r.phase)||r.combat&&C()?.enemies[r.combat.id])}
     _unlock(){
       const rel=C()?.relics||{};
       const list=Array.isArray(this.meta.unlockedRelics)?this.meta.unlockedRelics.filter(id=>rel[id]):[];
@@ -74,7 +131,7 @@
       const stats=base.map((n,i)=>n+(source.races[race].bonus[i]||0)),maxHP=Math.max(14,source.classes[cls].hp+3*mod(stats[2])+(['Rogue','Wizard'].includes(cls)?3:0));
       const armor=source.classes[cls].ac+(AGILE_CASTERS.includes(cls)?1:0);
       const seed=Number.isFinite(config.seed)?config.seed>>>0:((Date.now()^Math.floor(Math.random()*4294967296))>>>0);
-      this.run={version:1,id:String(seed)+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),name:String(config.name||'Wanderer').trim().slice(0,34)||'Wanderer',race,class:cls,background,base,stats,abilityMethod:String(config.abilityMethod||'array'),level:3,xp:0,hp:maxHP,maxHP,ac:armor,baseAC:armor,resolve:10,maxResolve:10,gold:20,potions:2,corruption:0,floor:0,maxFloor:CAMPAIGN_FLOORS,difficulty:config.difficulty==='ascendant'&&this.meta.ascendantUnlocked?'ascendant':'normal',perks:{},pendingPerks:0,defeatedBosses:[],newUnlocks:[],ascendantJustUnlocked:false,phase:'route',path:[],doors:[],relics:[],equipment:{weapon:null,armor:null},pet:null,petHp:0,companions:[],companionHp:{},combat:null,room:null,log:[],seed,rng:seed||123456789,outcome:null,uses:CLASS_COMBAT[cls].uses,maxUses:CLASS_COMBAT[cls].uses,rerollUsed:false,reviveUsed:false,finalized:false,endReason:null,runEssence:0,roomsCleared:0,rewardCount:0};
+      this.run={version:1,id:String(seed)+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),name:String(config.name||'Wanderer').trim().slice(0,34)||'Wanderer',race,class:cls,background,base,stats,abilityMethod:String(config.abilityMethod||'array'),level:3,xp:0,hp:maxHP,maxHP,ac:armor,baseAC:armor,resolve:10,maxResolve:10,gold:20,potions:2,corruption:0,floor:0,maxFloor:CAMPAIGN_FLOORS,difficulty:config.difficulty==='ascendant'&&this.meta.ascendantUnlocked?'ascendant':'normal',perks:{},pendingPerks:0,progressionVersion:1,featChoices:[],pendingFeats:[],levelBenefits:[],featLuckUsed:false,defeatedBosses:[],newUnlocks:[],ascendantJustUnlocked:false,phase:'route',path:[],doors:[],relics:[],equipment:{weapon:null,armor:null},pet:null,petHp:0,companions:[],companionHp:{},combat:null,room:null,log:[],seed,rng:seed||123456789,outcome:null,uses:CLASS_COMBAT[cls].uses,maxUses:CLASS_COMBAT[cls].uses,rerollUsed:false,reviveUsed:false,finalized:false,endReason:null,runEssence:0,roomsCleared:0,rewardCount:0};
       this._forced=null;
       this._unlock();
       const starterPool=this.meta.unlockedRelics.filter(id=>this._eligibleItem(source.relics[id]));
@@ -97,6 +154,70 @@
     _expanded(){return this.run?.maxFloor===CAMPAIGN_FLOORS}
     _campaignAllows(data){return !!data&&(!data.expandedOnly||this._expanded())}
     _progression(){return this.run?.maxFloor!==LEGACY_FLOORS}
+    _levelCap(){return this._expanded()?16:this._modern()?12:this._progression()?9:8}
+    _levelStep(){return this._modern()?145:90}
+    _hasFeature(id){return this._expanded()&&!!CLASS_FEATURES[this.run.class]?.some(f=>f.id===id&&this.run.level>=f.level)}
+    _featureAt(level){return this._expanded()?CLASS_FEATURES[this.run.class]?.find(f=>f.level===level):null}
+    _hasFeat(id){return this._expanded()&&!!this.run.featChoices?.some(f=>f.id===id)}
+    _migrateProgression(){
+      const r=this.run;if(!r||!this._expanded())return;
+      const old=r.progressionVersion!==1;
+      r.progressionVersion=1;
+      const ids=new Set(),levels=new Set();
+      r.featChoices=(Array.isArray(r.featChoices)?r.featChoices:[]).filter(f=>f&&FEATS[f.id]&&FEAT_LEVELS.includes(f.level)&&f.level<=r.level&&!ids.has(f.id)&&!levels.has(f.level)&&ids.add(f.id)&&levels.add(f.level));
+      r.pendingFeats=(Array.isArray(r.pendingFeats)?r.pendingFeats:[]).filter(n=>FEAT_LEVELS.includes(n)&&n<=r.level&&!levels.has(n));
+      if(old&&!terminal(r.phase)){
+        r.pendingFeats=FEAT_LEVELS.filter(n=>n<=r.level&&!levels.has(n));
+        r.levelBenefits=[];
+        if(r.pendingFeats.length)this._log('New milestone feats are available for levels you already earned.');
+        // Preserve already-generated doors and their deterministic RNG choices.
+        if(r.phase==='route'&&r.pendingFeats.length){r.levelupResumeDoors=clone(r.doors);r.doors=[];r.phase='levelup';}
+        this._refreshUses();
+      }
+      r.pendingFeats=[...new Set(r.pendingFeats)].sort((a,b)=>a-b);
+      r.levelBenefits=Array.isArray(r.levelBenefits)?r.levelBenefits.filter(x=>typeof x==='string'):[];
+      if(terminal(r.phase))r.pendingFeats=[];
+    }
+    _featInfo(id){
+      const f=FEATS[id];if(!f)return null;
+      const stat=this._class().stat;
+      return id==='ability'?{...f,name:'Ability Improvement · '+stat,desc:'Increase '+stat+' by up to 2 (maximum 20).'}:f;
+    }
+    _featOptions(){
+      const r=this.run,level=r.pendingFeats?.[0];if(!this._expanded()||!level)return [];
+      return Object.keys(FEATS).map(id=>{
+        const f=this._featInfo(id),disabled=this._hasFeat(id)||(id==='ability'&&r.stats[C().stats.indexOf(this._class().stat)]>=20),feat={id,name:f.name,desc:f.desc,description:f.desc,level};
+        return item('feat-'+id,f.name,f.desc+(disabled?' Already learned or at its limit.':''),'Feat · Level '+level,disabled,{feat,perk:{id:'feat-'+id,name:f.name,desc:f.desc,rank:0,maxRank:0}});
+      });
+    }
+    _featAct(id){
+      const r=this.run,key=id.slice(5),opt=this._featOptions().find(o=>o.id===id&&!o.disabled);
+      if(!opt||r.pendingPerks>0&&this._perkOptions().some(o=>!o.disabled))return null;
+      const level=r.pendingFeats.shift();r.featChoices.push({id:key,level});
+      switch(key){
+        case 'tough':r.maxHP+=8;this._hp(8);break;
+        case 'mental-reserve':r.maxResolve+=3;this._resolve(3);break;
+        case 'field-medic':r.potions++;break;
+        case 'tactical-adept':this._refreshUses();break;
+        case 'ability':{const i=C().stats.indexOf(this._class().stat);r.stats[i]=Math.min(20,r.stats[i]+2);break;}
+      }
+      this._log('Feat acquired at level '+level+': '+opt.feat.name+'.');
+      const result=this._result('success','FEAT LEARNED',opt.feat.name+'. '+opt.feat.desc);
+      this._route();return result;
+    }
+    _levelupOptions(){
+      const r=this.run,perks=r.pendingPerks>0?this._perkOptions():[];
+      return perks.some(o=>!o.disabled)?perks:this._featOptions();
+    }
+    _progressionView(){
+      const r=this.run,level=r.level,cap=this._levelCap(),step=this._levelStep(),expanded=this._expanded();
+      const features=expanded?(CLASS_FEATURES[r.class]||[]).map(f=>({...f,unlocked:level>=f.level})):[];
+      const feats=expanded?(r.featChoices||[]).map(({id,level})=>{const f=this._featInfo(id);return {...f,id,level,description:f.desc}}):[];
+      const milestones=expanded?[...features,...FEAT_LEVELS.map(level=>({level,name:'Choose a feat',description:'Select a lasting, one-time expedition talent.'}))].sort((a,b)=>a.level-b.level):[];
+      const nextMilestone=milestones.find(f=>f.level>level)||null;
+      const pending=r.phase==='levelup'?(r.pendingPerks>0&&this._perkOptions().some(o=>!o.disabled)?{kind:'perk',level:Math.max(4,level-r.pendingPerks+1)}:r.pendingFeats?.length?{kind:'feat',level:r.pendingFeats[0]}:null):null;
+      return {level,xp:r.xp,levelStartXP:Math.max(0,(level-3)*step),nextLevelXP:level>=cap?null:(level-2)*step,cap,nextMilestone,features,feats,pending,levelBenefits:r.levelBenefits||[]};
+    }
     _exclusive(data){return !!(data?.classOnly||data?.class||data?.classes?.length)}
     _eligibleItem(data){return this._campaignAllows(data)&&(!this._exclusive(data)||(this._modern()&&(!data.classOnly||data.classOnly===this.run.class)&&(!data.class||data.class===this.run.class)&&(!data.classes?.length||data.classes.includes(this.run.class))))}
     _depthMin(data){return this._modern()?data.minFloor||1:data.legacyMinFloor??data.minFloor??1}
@@ -106,14 +227,14 @@
     _refreshUses(reset=false){
       const r=this.run;if(!this._modern())return;
       const previous=r.maxUses||0;
-      r.maxUses=Math.max(1,CLASS_COMBAT[r.class].uses+this._perkRank('mastery')+this._classBonus('classUses'));
+      r.maxUses=Math.max(1,CLASS_COMBAT[r.class].uses+this._perkRank('mastery')+this._classBonus('classUses')+(this._hasFeat('tactical-adept')?1:0)+(this._hasFeature('arcane-recovery')?1:0));
       r.uses=reset?r.maxUses:clamp(r.uses+Math.max(0,r.maxUses-previous),0,r.maxUses);
     }
-    _draughtBonus(){return 5+(this._modern()?Math.floor((this.run.level-3)/3)*2:0)+this._perkRank('medicine')*3}
+    _draughtBonus(){return 5+(this._modern()?Math.floor((this.run.level-3)/3)*2:0)+this._perkRank('medicine')*3+(this._hasFeat('field-medic')?4:0)}
     _draughtRange(){const n=this._draughtBonus();return (1+n)+'–'+(6+n)}
     _draught(){this.run.potions--;const before=this.run.hp;this._hp(this._die(6)+this._draughtBonus());return this.run.hp-before}
     _classState(){return this.run.combat?.classState||{}}
-    _tacticCost(){return Math.max(1,CLASS_COMBAT[this.run.class].cost+this._classBonus('tacticCost'))}
+    _tacticCost(){return Math.max(1,CLASS_COMBAT[this.run.class].cost+this._classBonus('tacticCost')-(this._hasFeat('tactical-adept')?1:0)-(this._hasFeature('cunning-action')?1:0))}
     _stat(k){const i=C().stats.indexOf(k);return i===-1?0:mod(this.run.stats[i])}
     _relics(effect){return this.run.relics.map(id=>C().relics[id]).filter(r=>r&&r.effect===effect)}
     _bonus(effect){return this._relics(effect).reduce((n,r)=>n+(Number(r.value)||0),0)}
@@ -153,7 +274,7 @@
       }
       if(kind==='pet'||kind==='companion'){
         const data=(kind==='pet'?c.pets:c.companions)[id];if(!data)return null;
-        return {...data,id,kind,rarity:'Ally',stats:rows(['Maximum HP',data.hp],['Armor class',data.ac||12],['Attack roll','d20 '+signed(4+(this._modern()?Math.floor((r.level-3)/3):0)+(this._classState().inspired?2:0)+(this._classState().anthem?2:0))],['Damage on hit',(data.damage+this._allyDamageBonus(kind)+(this._modern()?Math.floor((r.level-3)/3):0)+(this._classState().mark?2:0)+(this._classState().anthem?1:0))]),...itemQuantity};
+        return {...data,id,kind,rarity:'Ally',stats:rows(['Maximum HP',data.hp],['Armor class',data.ac||12],['Attack roll','d20 '+signed(4+(this._modern()?Math.floor((r.level-3)/3):0)+(this._classState().inspired?2:0)+(this._classState().anthem?2:0))],['Damage on hit',(data.damage+this._allyDamageBonus(kind)+(this._modern()?Math.floor((r.level-3)/3):0)+(this._classState().mark?2:0)+(this._classState().anthem?this._anthemDamage():0))]),...itemQuantity};
       }
       const data=c.items[id];if(!data)return null;
       const stats=id==='draught'?rows(['Healing','1d6 '+signed(this._draughtBonus())+' HP'],['Carried',r.potions]):id==='supplies'?rows(['Draughts gained','+1'],['HP restored','Up to 2']):id==='gold'?rows(['Carried',r.gold+' gold']):[];
@@ -166,7 +287,7 @@
     _summonInfo(){
       const r=this.run,p=r.combat?.summon;if(!p)return null;
       const s=this._classState(),scale=this._modern()?Math.floor((r.level-3)/3):0;
-      return {...p,id:'summon',kind:'summon',rarity:'Ally',desc:'A temporary ally that attacks after you and can draw hostile strikes. Disappears at 0 HP or when its rounds expire.',stats:[['Maximum HP',p.maxHP],['Armor class',p.ac||12],['Attack roll','d20 '+signed(5+scale+(s.inspired?2:0)+(s.anthem?2:0))],['Damage on hit',p.damage+this._allyDamageBonus('summon')+scale+(s.mark?2:0)+(s.anthem?1:0)],['Rounds remaining',p.turns]].map(([label,value])=>({label,value:String(value)}))};
+      return {...p,id:'summon',kind:'summon',rarity:'Ally',desc:'A temporary ally that attacks after you and can draw hostile strikes. Disappears at 0 HP or when its rounds expire.',stats:[['Maximum HP',p.maxHP],['Armor class',p.ac||12],['Attack roll','d20 '+signed(5+scale+(s.inspired?2:0)+(s.anthem?2:0))],['Damage on hit',p.damage+this._allyDamageBonus('summon')+scale+(s.mark?2:0)+(s.anthem?this._anthemDamage():0)],['Rounds remaining',p.turns]].map(([label,value])=>({label,value:String(value)}))};
     }
     _itemSnapshot(){
       const r=this.run;return {relics:[...r.relics],weapon:r.equipment?.weapon,armor:r.equipment?.armor,pet:r.pet,companions:[...r.companions],potions:r.potions,gold:r.gold};
@@ -198,11 +319,21 @@
     _corrupt(delta){const r=this.run,before=r.corruption;if(delta>0&&r.race==='Infernal')delta=Math.max(0,delta-1);r.corruption=clamp(r.corruption+delta,0,100);if(delta>0&&r.corruption>before&&r.corruption>=70){this._resolve(-1);this._log('High corruption strains your resolve by 1.')}}
     _xp(amount){
       const r=this.run,modern=this._modern(),progression=this._progression();r.xp+=Math.max(0,amount);
-      // Levels retain their immediate HP bonus; a specialization is chosen only after the room and its loot.
-      while(r.level<(this._expanded()?16:modern?12:progression?9:8)&&r.xp>=(r.level-2)*(modern?145:90)){
+      // HP and your class talent unlock immediately. Decisions wait until the room and its loot are resolved.
+      while(r.level<this._levelCap()&&r.xp>=(r.level-2)*this._levelStep()){
         r.level++;r.maxHP+=5;r.hp=Math.min(r.maxHP,r.hp+5);
+        const gains=['+5 maximum HP and +5 HP'];
+        if(modern&&(r.level-3)%3===0)gains.push('+1 attack and damage','+1 allied attack and damage','Healing draughts restore 2 more HP');
         if(progression)r.pendingPerks=(r.pendingPerks||0)+1;
-        this._log('Level '+r.level+'! Maximum HP increased by 5.'+(progression?' Choose a specialization after this room.':''));
+        if(this._expanded()&&FEAT_LEVELS.includes(r.level)){
+          r.pendingFeats=r.pendingFeats||[];
+          if(!r.featChoices?.some(f=>f.level===r.level)&&!r.pendingFeats.includes(r.level))r.pendingFeats.push(r.level);
+          gains.push('New feat choice unlocked');
+        }
+        const feature=this._featureAt(r.level);
+        if(feature){gains.push(feature.name+' — '+feature.description);this._log('Class talent unlocked: '+feature.name+'. '+feature.description);this._refreshUses();}
+        r.levelBenefits=gains;
+        this._log('Level '+r.level+'! '+gains.join(' · ')+(progression?' Choose a specialization after this room.':''));
       }
     }
     _perkOptions(){
@@ -279,10 +410,10 @@
         const within=(floor-1)%12,act=Math.floor((floor-1)/12),boss=e.kind==='boss',elite=e.kind==='elite';
         // Content supplies the act's baseline; progression within each act builds pressure
         // without multiplying late HP or making the last floors' armor unhittable.
-        const growth=Math.max(0,floor-(e.minFloor||1)),hp=e.hp+(boss?(this._expanded()?[9,47,100,145,170]:[20,64,130,145,170])[act]:Math.min(18,growth)+Math.floor(within/3)*(elite?3:2)+act*(elite?20:15));
+        const growth=Math.max(0,floor-(e.minFloor||1)),hp=e.hp+(boss?(this._expanded()?[9,47,100,160,205]:[20,64,130,145,170])[act]:Math.min(18,growth)+Math.floor(within/3)*(elite?3:2)+act*(elite?20:15));
         // Boss pressure rises by act without erasing accuracy and armor choices.
-        // Acts I–III keep the same combat tuning as existing 36-floor saves.
-        const bossArmor=Math.min(4,act+1),bossAttack=Math.min(6,act*2+2)-(this._expanded()&&act<3?1:0);
+        // The two expanded endgame guardians withstand the extra feats and talents. Legacy campaigns keep their tuning.
+        const bossArmor=Math.min(4,act+1),bossAttack=Math.min(6,act*2+2)+(this._expanded()?(act<3?-1:1):0);
         return {hp:Math.ceil(hp*(asc?1.2:1)),ac:e.ac+(boss?bossArmor:Math.floor(within/7)+Math.floor(act/2))+(asc?1:0),attack:e.attack+(boss?bossAttack:Math.floor(within/5)+act+1)+(asc?1:0),die:e.die};
       }
       const growth=e.kind==='boss'?0:Math.max(0,floor-this._depthMin(e));
@@ -338,11 +469,13 @@
       return door;
     }
     _route(){
-      const r=this.run;r.combat=null;r.room=null;r.phase='route';this._refreshUses(true);r.uses=r.maxUses;r.rerollUsed=false;r.racialLuckUsed=false;r.shop=null;r.reward=null;r.eventId=null;
+      const r=this.run;r.combat=null;r.room=null;r.phase='route';this._refreshUses(true);r.uses=r.maxUses;r.rerollUsed=false;r.racialLuckUsed=false;r.featLuckUsed=false;r.shop=null;r.reward=null;r.eventId=null;
       const next=r.floor+1;if(next>r.maxFloor){this._finish('victory','You have conquered the Ashen Spire.');return}
-      if(this._progression()&&r.pendingPerks>0&&this._perkOptions().some(o=>!o.disabled)){
+      if(this._progression()&&r.pendingPerks>0&&!this._perkOptions().some(o=>!o.disabled))r.pendingPerks=0;
+      if(this._progression()&&this._levelupOptions().some(o=>!o.disabled)){
         r.phase='levelup';r.doors=[];return;
       }
+      if(r.levelupResumeDoors){r.doors=r.levelupResumeDoors;delete r.levelupResumeDoors;return;}
       let kinds;
       if(this._milestones().includes(next))kinds=['boss'];
       else if(next===1)kinds=['combat','event','treasure'];
@@ -371,7 +504,7 @@
       r.doors=[];for(const [i,kind] of kinds.entries())r.doors.push(this._door(kind,next,i,r.doors.map(d=>d.enemy).filter(Boolean),kinds.includes('treasure')));
     }
     _enterRoom(door){
-      const r=this.run;r.floor=door.floor;r.room=clone(door);r.path.push({floor:r.floor,kind:door.kind,label:door.label,...(door.enemy?{enemy:door.enemy}:{})});r.doors=[];r.rerollUsed=false;r.racialLuckUsed=false;
+      const r=this.run;r.floor=door.floor;r.room=clone(door);r.path.push({floor:r.floor,kind:door.kind,label:door.label,...(door.enemy?{enemy:door.enemy}:{})});r.doors=[];r.rerollUsed=false;r.racialLuckUsed=false;r.featLuckUsed=false;
       this._log('Floor '+r.floor+': '+door.label+'.');
       if(['combat','elite','boss'].includes(door.kind)){this._combat(door.enemy||this._enemy(door.kind,r.floor));return}
       r.phase=door.kind;
@@ -406,7 +539,7 @@
       const key=pattern[(b.turn-1)%pattern.length];b.intentKey=key;
       // Persist the exact advertised intent; crossing the phase threshold mid-turn does not alter it.
       const act=this._modern()?Math.floor((r.floor-1)/12):0;
-      const attack=b.attack+(key==='heavy'?1:0)+(enraged?1:0),bonus=2+(key==='heavy'?3:0)+(enraged?2:0)+(this._modern()?act+1+(boss?act*2+2:0):0);
+      const attack=b.attack+(key==='heavy'?1:0)+(enraged?1:0),bonus=2+(key==='heavy'?3:0)+(enraged?2:0)+(this._modern()?act+1+(boss?act*2+2:0):0)+(this._expanded()&&boss&&act===4?1:0);
       const resolveDrain=(boss?3:2)+(this._modern()&&boss&&act>0?1:0),corruptionGain=(boss?6:4)+(enraged?2:0)+(this._modern()?act:0),exhaustedDamage=(boss?5:3)+(this._modern()?act*(boss?2:1):0);
       b.intentProfile={key,attack,bonus,resolveDrain,corruptionGain,exhaustedDamage,enraged};
       const prefix=enraged?'Enraged · ':'',flavor=e.intentNames?.[key];
@@ -416,10 +549,11 @@
     _enemyPlan(){
       const b=this.run.combat,key=b.intentKey||'strike';
       const p=b.intentProfile||{key,attack:b.attack+(key==='heavy'?1:0),bonus:2+(key==='heavy'?3:0),resolveDrain:2,corruptionGain:4,exhaustedDamage:3,enraged:false},s=this._classState();
-      return {...p,attack:p.attack-(s.hex?3:0)-(s.snared?4:0)-(s.discord?5:0)};
+      return {...p,attack:p.attack-(s.hex?this._hexPenalty():0)-(s.snared?4:0)-(s.discord?this._discordPenalty():0)};
     }
     _heroAC(){return this.run.ac+(this.run.race==='Goblin'&&!this._classState().goblinEscape?3:0)}
-    _mitigate(n,key,guard){const race=this.run.race;return Math.max(0,n-(race==='Dwarf'&&key==='heavy'?2:0)-(race==='Stoneblood'&&guard?1:0));
+    _guardBonus(){return 4+this._bonus('bonusGuard')+(this._hasFeat('defensive-duelist')?2:0)}
+    _mitigate(n,key,guard){const race=this.run.race;return Math.max(0,n-(race==='Dwarf'&&key==='heavy'?2:0)-(race==='Stoneblood'&&guard?1:0)-(guard&&this._hasFeat('defensive-duelist')?1:0)-(guard&&this._hasFeature('uncanny-evasion')?2:0));
     }
     _enemyTargets(preview=false){
       const r=this.run,b=r.combat,allies=[];
@@ -432,7 +566,7 @@
     _allyTargetChance(){const b=this.run.combat;return this._modern()?(b.kind==='boss'?45:b.kind==='elite'?38:30):(b.kind==='boss'?32:24)}
     _intentView(){
       const r=this.run,b=r.combat,p=this._enemyPlan(),key=p.key||b.intentKey||'strike',isDread=key==='dread';
-      const guardBonus=4+this._bonus('bonusGuard'),guardAC=this._heroAC()+guardBonus;
+      const guardBonus=this._guardBonus(),guardAC=this._heroAC()+guardBonus;
       const allies=isDread?[]:this._enemyTargets(true);
       const allyChance=allies.length?this._allyTargetChance():0;
       const targets=[{name:r.name,kind:'hero',ac:this._heroAC(),hp:r.hp},...allies.map(a=>({name:a.data.name,kind:a.kind,ac:a.data.ac||12,hp:a.hp}))];
@@ -466,10 +600,11 @@
       // A reroll never interferes with a deliberate test roll.
       if(!forced&&d20===1&&this.run.race==='Halfling'&&!this.run.racialLuckUsed){first=d20;this.run.racialLuckUsed=true;d20=this._die(20);this._log('Lucky rerolls a natural 1 → '+d20+'.')}
       if(!forced&&first===null&&!passes(d20)&&this._bonus('reroll')>0&&!this.run.rerollUsed){first=d20;this.run.rerollUsed=true;d20=this._die(20);this._log('A relic rerolls the failed d20: '+first+' → '+d20+'.')}
+      if(!forced&&first===null&&!passes(d20)&&this._hasFeat('lucky')&&!this.run.featLuckUsed){first=d20;this.run.featLuckUsed=true;d20=this._die(20);this._log('Fortune’s Favor rerolls the failed d20: '+first+' → '+d20+'.');}
       const ok=override===null?passes(d20):override;
       return {ok,roll:d20,modifier:bonus,total:d20+bonus,target,targetLabel:testType==='attack'?'AC':'DC',critical:testType==='attack'&&d20===20,forced:forced!=null,override:override!==null,reroll:first,rule:testType==='attack'?(d20===20?'Natural 20: automatic hit and critical damage':d20===1?'Natural 1: automatic miss':null):null};
     }
-    _skillBonus(stat){const r=this.run,racial=r.race==='Human'?1:r.race==='Elf'&&['DEX','WIS'].includes(stat)?2:r.race==='Gnome'&&stat==='INT'?3:r.race==='Half-Elf'&&stat==='CHA'?2:0;return this._stat(stat)+(C().backgrounds[r.background].skills.includes(stat)?2:0)+this._bonus('bonusCheck')-this._strain()+racial}
+    _skillBonus(stat){const r=this.run,racial=r.race==='Human'?1:r.race==='Elf'&&['DEX','WIS'].includes(stat)?2:r.race==='Gnome'&&stat==='INT'?3:r.race==='Half-Elf'&&stat==='CHA'?2:0;return this._stat(stat)+(C().backgrounds[r.background].skills.includes(stat)?2:0)+this._bonus('bonusCheck')-this._strain()+racial+(this._hasFeat('skill-expert')?2:0)}
     _skill(stat,dc){return this._roll(this._skillBonus(stat),dc)}
     _result(tone,title,story,roll=null){
       const result={tone,title,story,changes:[]};if(roll)Object.assign(result,{roll:roll.roll,modifier:roll.modifier,total:roll.total,target:roll.target,targetLabel:roll.targetLabel,forced:roll.forced,override:roll.override,reroll:roll.reroll,rule:roll.rule,naturalRule:roll.rule,passed:roll.ok});
@@ -495,7 +630,7 @@
       }
       return out;
     }
-    _allyDamageBonus(kind){return this._bonus(kind==='pet'?'petDamage':kind==='companion'?'companionDamage':'summonDamage')+this._perkRank('bond')*2}
+    _allyDamageBonus(kind){return this._bonus(kind==='pet'?'petDamage':kind==='companion'?'companionDamage':'summonDamage')+this._perkRank('bond')*2+(this._hasFeat('inspiring-leader')?2:0)}
     _allies(){
       const r=this.run,b=r.combat,actions=[];if(!b||b.hp<=0)return actions;
       const strike=(p,baseDamage,modifier)=>{
@@ -531,7 +666,7 @@
         let target=null;const allies=this._enemyTargets();
         // Minions attract a little more attention on elite/boss turns; guarding shields the hero only.
         if(allies.length&&this._rng()<this._allyTargetChance()/100)target=this._pick(allies);
-        const heroAC=this._heroAC(),ac=target?(target.data.ac||12):heroAC+(guard?4+this._bonus('bonusGuard'):0),a=p.attack,roll=this._die(20),total=roll+a;
+        const heroAC=this._heroAC(),ac=target?(target.data.ac||12):heroAC+(guard?this._guardBonus():0),a=p.attack,roll=this._die(20),total=roll+a;
         s.snared=false;s.discord=false;if(!target&&r.race==='Goblin')s.goblinEscape=true;
         const name=target?target.data.name:r.name;Object.assign(action,{target:name,roll,modifier:a,total,targetAC:ac});
         if(roll===1||(roll!==20&&total<ac)){
@@ -567,6 +702,8 @@
       if(this._bonus('cursePower')>0)this._corrupt(3);
       this._corrupt(-(this._bonus('cleanseVictory')+this._perkRank('purification')*2));
       if(this._bonus('healAlliesVictory')>0)this._healAllies(this._bonus('healAlliesVictory'));
+      if(this._hasFeat('inspiring-leader')){if(r.pet&&r.petHp>0)r.petHp=Math.min(C().pets[r.pet].hp,r.petHp+3);for(const id of r.companions)if(r.companionHp[id]>0)r.companionHp[id]=Math.min(C().companions[id].hp,r.companionHp[id]+3);}
+      if(this._hasFeature('relentless-pursuit')){this._hp(3);this._resolve(2);this._log('Relentless Pursuit restores 3 HP and 2 Resolve.');}
       if(this._modern()){if(r.petHp>0)r.petHp=Math.min(C().pets[r.pet].hp,r.petHp+1);for(const id of r.companions)if(r.companionHp[id]>0)r.companionHp[id]=Math.min(C().companions[id].hp,r.companionHp[id]+1);}
       this._log(enemy+' falls. You earn '+gold+' gold and experience.');
       let story=result.story+' '+enemy+' falls. You earn '+gold+' gold and experience.';
@@ -591,17 +728,28 @@
       if(id==='special')return ({Fighter:this._sfx('attack'),Ranger:'bow',Rogue:'dagger',Cleric:'radiant',Wizard:'arcane',Warlock:'shadow',Paladin:'radiant',Bard:'thunder'})[cls];
       return /bow|arrow/.test(w)?'bow':/dagger|knife/.test(w)?'dagger':/staff|mace|maul|hammer|club/.test(w)?'blunt':/wand|scepter|orb|tome/.test(w)?'arcane':/glaive|blade|scythe|rapier|sword|edge/.test(w)?'sword':({Wizard:'arcane',Warlock:'shadow',Ranger:'bow',Rogue:'dagger',Cleric:'blunt'})[cls]||'sword';
     }
-    _newClassState(){return {techniqueUsed:false,resource:['Paladin','Bard'].includes(this.run.class)?1:0}}
+    _newClassState(){return {techniqueUsed:false,resource:this._hasFeature('unbroken-vow')||this._hasFeature('font-inspiration')?2:['Paladin','Bard'].includes(this.run.class)||this._hasFeature('veteran-momentum')?1:0}}
+    _cureCost(){return this._hasFeature('channel-divinity')?2:3}
+    _sunHeal(){return this._hasFeature('hunger-pact')?9:6}
+    _oathHeal(){return this._hasFeature('aura-resolve')?9:6}
+    _purgeAmount(){return this._hasFeature('improved-smite')?8:6}
+    _burnDamage(){return this._hasFeature('sustained-flame')?4:3}
+    _burnRounds(){return this._hasFeature('sustained-flame')?3:2}
+    _hexDamage(){return this._hasFeature('eldritch-surge')?6:4}
+    _hexPenalty(){return this._hasFeature('eldritch-surge')?4:3}
+    _pactRounds(){return this._hasFeature('pact-mastery')?3:2}
+    _discordHeal(){return this._hasFeature('beacon-hope')?6:3}
+    _discordPenalty(){return this._hasFeature('beacon-hope')?6:5}
     _classResource(){
       const cls=this.run.class,name=this._class().signature?.resource;
       return name?{name,value:this._classState().resource??(['Paladin','Bard'].includes(cls)?1:0),max:3,description:cls==='Bard'?'Gain one on successful Resonant Verse. Spend one on Discordant Cadence.':'Gain one on successful attacks or Guard. Spend two on '+this._class().signature.name+'.'}:null;
     }
     _gainResource(n=1){const s=this._classState(),resource=this._classResource();if(resource)s.resource=clamp(resource.value+n,0,resource.max)}
-    _cureAmount(){return Math.max(11,Math.ceil(this.run.maxHP*(this._expanded()?.48:.42)))}
-    _markDamage(){return this._expanded()?6:4}
-    _anthemDamage(){return this._expanded()?3:1}
-    _clericHitHeal(){return this._expanded()?6:4}
-    _cure(){const r=this.run,before=r.hp;this._resolve(-3);this._hp(this._cureAmount());return this._result('success','CURE WOUNDS','Divine warmth restores '+(r.hp-before)+' HP to you.')}
+    _cureAmount(){return Math.max(11,Math.ceil(this.run.maxHP*(this._expanded()?.48:.42)))+(this._hasFeature('blessed-restoration')?4:0)}
+    _markDamage(){return (this._expanded()?6:4)+(this._hasFeature('deadly-quarry')?2:0)}
+    _anthemDamage(){return (this._expanded()?3:1)+(this._hasFeature('song-valor')?2:0)}
+    _clericHitHeal(){return (this._expanded()?6:4)+(this._hasFeature('blessed-restoration')?2:0)}
+    _cure(){const r=this.run,before=r.hp;this._resolve(-this._cureCost());this._hp(this._cureAmount());return this._result('success','CURE WOUNDS','Divine warmth restores '+(r.hp-before)+' HP to you.')}
     _raceView(){
       const r=this.run,t=C().races[r.race].trait,s=this._classState();
       const used=!!(t.active?s.racialUsed:r.race==='Half-Orc'?r.racialSurvived:r.race==='Halfling'?r.racialLuckUsed:r.race==='Orc'?s.orcFerocity:r.race==='Goblin'?s.goblinEscape:false);
@@ -627,8 +775,13 @@
       if(state.riposte)damage+=6;
       if(state.pact)damage+=5;
       if(state.anthem){hit+=2;damage+=this._anthemDamage()}
-      if(state.hex)damage+=4;
+      if(state.hex)damage+=this._hexDamage();
       if(r.race==='Orc'&&!state.orcFerocity)damage+=3;
+      if((special||signature)&&this._hasFeature('combat-superiority'))damage+=3;
+      if(tactic&&this._hasFeature('volley-expert'))damage+=5;
+      if(signature&&this._hasFeature('sneak-attack'))damage+=5;
+      if(signature&&this._hasFeature('improved-smite'))damage+=6;
+      if((special||signature)&&this._hasFeature('empowered-evocation'))damage+=3;
       return {hit,damage,die,criticalBonus:(r.race==='Catfolk'?8:5)+this._bonus('critDamage')+this._perkRank('executioner')*3};
     }
     _classView(){
@@ -644,9 +797,9 @@
       if(s.inspired)status.push({name:'Inspired allies',description:'Allies have +2 to hit for '+s.inspired+' round(s).'});
       if(s.anthem)status.push({name:'Anthem',description:'You and allies have +2 hit and +'+this._anthemDamage()+' damage for this encounter.'});
       if(s.snared)status.push({name:'Briar snare',description:'−4 to the enemy’s next physical attack roll.'});
-      if(s.burning)status.push({name:'Burning',description:'3 fire damage after each of your next '+s.burning+' actions, until extinguished.'});
-      if(s.hex)status.push({name:'Witchmark',description:'Your hits deal +4 damage; enemy physical attacks have −3 hit.'});
-      if(s.discord)status.push({name:'Discordance',description:'−5 to the enemy’s next physical attack roll.'});
+      if(s.burning)status.push({name:'Burning',description:this._burnDamage()+' fire damage after each of your next '+s.burning+' actions, until extinguished.'});
+      if(s.hex)status.push({name:'Witchmark',description:'Your hits deal +'+this._hexDamage()+' damage; enemy physical attacks have −'+this._hexPenalty()+' hit.'});
+      if(s.discord)status.push({name:'Discordance',description:'−'+this._discordPenalty()+' to the enemy’s next physical attack roll.'});
       const resource=this._classResource();
       return {name:r.class,primary:def.primary,technique:def.technique,uses:r.uses,maxUses:r.maxUses,techniqueReady:!s.techniqueUsed&&r.resolve>=this._tacticCost(),techniqueUsed:!!s.techniqueUsed,techniqueCost:this._tacticCost(),signature:this._class().signature,...(resource?{resource}:{}),status};
     }
@@ -655,10 +808,10 @@
         const p=this._classProfile(id);return 'D20 '+signed(p.hit)+' to hit · '+(p.die?'1d'+p.die+' '+signed(p.damage):Math.max(1,p.damage))+' damage on hit (+'+p.criticalBonus+' on critical).';
       };
       const primaryText={
-        Fighter:'Guard this turn, even if your attack misses. A hit builds Momentum.',Ranger:'A hit marks the enemy for the encounter: +2 to your attack rolls and +'+this._markDamage()+' damage; allies deal +2 damage.',
+        Fighter:'Guard this turn, even if your attack misses. A hit builds Momentum.'+(this._hasFeature('second-wind')&&!s.secondWindUsed?' Second Wind restores up to 4 HP.':''),Ranger:'A hit marks the enemy for the encounter: +2 to your attack rolls and +'+this._markDamage()+' damage; allies deal +2 damage.',
         Rogue:'A hit exposes the target: +2 on your next attack roll, enables Backstab.',Cleric:'Restore 2 resolve immediately and heal '+this._clericHitHeal()+' HP on hit.',
-        Wizard:'A highly accurate spell that pierces enemy armor.',Warlock:'Costs 1 resolve and adds corruption; a hit refunds the resolve and heals 6 HP.',
-        Paladin:'Heal 6 HP and gain 1 Conviction on a successful hit.',Bard:'Restore 2 resolve immediately; a hit gains 1 Inspiration and inspires allies (+2 hit for two rounds).'
+        Wizard:'A highly accurate spell that pierces enemy armor.',Warlock:'Costs 1 resolve and adds corruption; a hit refunds the resolve and heals '+this._sunHeal()+' HP.',
+        Paladin:'Heal '+this._oathHeal()+' HP and gain 1 Conviction on a successful hit.',Bard:'Restore 2 resolve immediately; a hit gains 1 Inspiration and inspires allies (+2 hit for two rounds).'
       };
       const techniqueText={
         Fighter:'Guard and prepare a riposte: +6 damage on your next successful attack.',
@@ -666,26 +819,26 @@
         Rogue:'Guard and disappear: regain 1 spent primary use, then gain +4 hit and +9 damage on your next attack, which is guarded.',
         Cleric:'Restore '+Math.max(9,Math.ceil(r.maxHP*.30))+' HP, heal allies up to 5 HP and guard this turn.',
         Wizard:'Guard this turn and next, and recover 1 spent primary ability use.',
-        Warlock:'Guard, gain corruption, heal 5 HP, recover 2 resolve and 1 spent primary ability use. Your next two attacks deal +5 damage.',
-        Paladin:'Guard, heal 6 HP and remove 12 corruption. Your next two successful attacks heal 5 HP.',
+        Warlock:'Guard, gain corruption, heal 5 HP, recover 2 resolve and 1 spent primary ability use. Your next '+this._pactRounds()+' attacks deal +5 damage.',
+        Paladin:'Guard, heal '+this._oathHeal()+' HP and remove 12 corruption. Your next two successful attacks heal 5 HP.',
         Bard:'Guard, heal allies up to 6 HP, and inspire yourself and allies (+2 hit and +'+this._anthemDamage()+' damage for this encounter).'
       };
       const signatureText={
         Fighter:attackText('signature')+' Guard this turn. Costs 2 Momentum ('+resource?.value+'/3).',
         Ranger:'Guard and mark the enemy as you set the briar snare: its next physical attack suffers −4 hit. Once per encounter · 1 Resolve.',
         Rogue:attackText('signature')+' Requires Exposed or Hidden. Consumes that opening; guards you '+(this._expanded()?'even on a miss':'on hit')+', no ability use required.',
-        Cleric:'Heal yourself for up to '+this._cureAmount()+' HP without rolling. Costs 3 Resolve; the enemy still acts.',
-        Wizard:attackText('signature')+' On hit, burns for 3 damage after each of your next two actions. Costs 1 spell use and 2 Resolve.',
-        Warlock:'Sacrifice 4 HP and gain corruption. All subsequent hits deal +4 damage and enemy physical attacks suffer −3 hit. Once per encounter.',
-        Paladin:attackText('signature')+' Remove 6 corruption, hit or miss. Costs 2 Conviction ('+resource?.value+'/3).',
-        Bard:'Heal each ally for up to 3 HP and impose −5 hit on the next physical enemy response. Costs 1 Inspiration ('+resource?.value+'/3).'
+        Cleric:'Heal yourself for up to '+this._cureAmount()+' HP without rolling. Costs '+this._cureCost()+' Resolve; '+(this._hasFeature('radiant-bulwark')?'guard the enemy’s response.':'the enemy still acts.'),
+        Wizard:attackText('signature')+' On hit, burns for '+this._burnDamage()+' damage after each of your next '+this._burnRounds()+' actions. Costs 1 spell use and 2 Resolve.',
+        Warlock:'Sacrifice 4 HP and gain corruption. All subsequent hits deal +'+this._hexDamage()+' damage and enemy physical attacks suffer −'+this._hexPenalty()+' hit. Once per encounter.',
+        Paladin:attackText('signature')+' Remove '+this._purgeAmount()+' corruption, hit or miss. Costs 2 Conviction ('+resource?.value+'/3).',
+        Bard:'Heal each ally for up to '+this._discordHeal()+' HP and impose −'+this._discordPenalty()+' hit on the next physical enemy response. Costs 1 Inspiration ('+resource?.value+'/3).'
       };
-      const signatureReady={Fighter:resource?.value>=2,Ranger:!s.signatureUsed&&r.resolve>=1,Rogue:!!(s.exposed||s.hidden),Cleric:r.hp<r.maxHP&&r.resolve>=3,Wizard:r.uses>0&&r.resolve>=2&&!s.burning,Warlock:!s.hex&&r.hp>4,Paladin:resource?.value>=2,Bard:resource?.value>=1&&!s.discord};
+      const signatureReady={Fighter:resource?.value>=2,Ranger:!s.signatureUsed&&r.resolve>=1,Rogue:!!(s.exposed||s.hidden),Cleric:r.hp<r.maxHP&&r.resolve>=this._cureCost(),Wizard:r.uses>0&&r.resolve>=2&&!s.burning,Warlock:!s.hex&&r.hp>4,Paladin:resource?.value>=2,Bard:resource?.value>=1&&!s.discord};
       const options=[
         item('attack','Attack with '+(this._gear('weapon').name||k.weapon),attackText('attack'),'Attack',false,{roll:true,sfx:this._sfx('attack'),item:this._itemInfo('weapon',r.equipment?.weapon)}),
         item('special',def.primary,attackText('special')+' '+primaryText[cls]+' '+r.uses+'/'+r.maxUses+' uses available.','Class ability',r.uses<=0||(cls==='Warlock'&&r.resolve<1),{roll:true,sfx:this._sfx('special'),classAction:true,cost:{uses:1,resolve:cls==='Warlock'?1:0}}),
         item('technique',def.technique,techniqueText[cls]+' Costs '+cost+' resolve. '+(s.techniqueUsed?'Already used this encounter.':'Once per encounter.'),'Class technique',!!s.techniqueUsed||r.resolve<cost,{roll:cls==='Ranger',sfx:this._sfx('technique'),classAction:true,cost:{uses:0,resolve:cost}}),
-        item('signature',k.signature.name,signatureText[cls],'Class signature',!signatureReady[cls],{roll:['Fighter','Rogue','Wizard','Paladin'].includes(cls),sfx:this._sfx('signature'),classAction:true,cost:{uses:cls==='Wizard'?1:0,resolve:({Cleric:3,Wizard:2,Ranger:1})[cls]||0,...(['Fighter','Paladin','Bard'].includes(cls)?{resource:cls==='Bard'?1:2}:{})}})
+        item('signature',k.signature.name,signatureText[cls],'Class signature',!signatureReady[cls],{roll:['Fighter','Rogue','Wizard','Paladin'].includes(cls),sfx:this._sfx('signature'),classAction:true,cost:{uses:cls==='Wizard'?1:0,resolve:({Cleric:this._cureCost(),Wizard:2,Ranger:1})[cls]||0,...(['Fighter','Paladin','Bard'].includes(cls)?{resource:cls==='Bard'?1:2}:{})}})
       ];
       const race=this._raceView();
       if(race.active)options.push(item('racial',race.name,(r.race==='Dragonkin'?attackText('racial')+' ':'')+race.description+(race.used?' Already used.':''),'Racial ability',race.used||(r.race==='Dragonkin'&&r.resolve<1),{roll:r.race==='Dragonkin',classAction:true,raceAction:true,sfx:this._sfx('racial'),cost:{uses:0,resolve:r.race==='Dragonkin'?1:0}}));
@@ -704,12 +857,12 @@
         if(signature){
           if(cls==='Fighter'){this._gainResource(-2);guard=true;}
           if(cls==='Rogue'&&this._expanded()){guard=true;if(!roll.ok)notes.push('You evade retaliation despite the missed Backstab.');}
-          if(cls==='Paladin'){this._gainResource(-2);const before=r.corruption;this._corrupt(-6);notes.push('Purge '+(before-r.corruption)+' corruption.');}
+          if(cls==='Paladin'){this._gainResource(-2);const before=r.corruption;this._corrupt(-this._purgeAmount());notes.push('Purge '+(before-r.corruption)+' corruption.');}
           if(cls==='Wizard'){r.uses--;this._resolve(-2);}
         }
         if(special){
           r.uses--;
-          if(cls==='Fighter')guard=true;
+          if(cls==='Fighter'){guard=true;if(this._hasFeature('second-wind')&&!s.secondWindUsed){s.secondWindUsed=true;const hp=r.hp;this._hp(4);notes.push('Second Wind restores '+(r.hp-hp)+' HP.');}}
           if(cls==='Warlock'){this._resolve(-1);this._corrupt(2);notes.push('The pact exacts its toll.');}
           if(cls==='Cleric'||cls==='Bard'){const before=r.resolve;this._resolve(2);notes.push('Restore '+(r.resolve-before)+' resolve.');}
         }
@@ -721,11 +874,11 @@
           if(s.blessing){const before=r.hp;this._hp(5);s.blessing--;notes.push('Consecration restores '+(r.hp-before)+' HP.');}
           if(!signature&&['Fighter','Paladin'].includes(cls))this._gainResource();
           if(signature&&cls==='Rogue'){guard=true;notes.push('Backstab catches the enemy off balance; you are guarded.');}
-          if(signature&&cls==='Wizard'){s.burning=2;notes.push('The enemy is burning.');}
+          if(signature&&cls==='Wizard'){s.burning=this._burnRounds();notes.push('The enemy is burning.');}
           if(special){
             if(cls==='Ranger'){s.mark=true;notes.push('Prey marked.');}
             if(cls==='Rogue'){s.exposed=true;notes.push('The enemy is exposed.');}
-            if(cls==='Cleric'||cls==='Warlock'||cls==='Paladin'){const before=r.hp;this._hp(cls==='Cleric'?this._clericHitHeal():6);notes.push('Restore '+(r.hp-before)+' HP.');if(cls==='Warlock'){const resolve=r.resolve;this._resolve(1);notes.push('Refund '+(r.resolve-resolve)+' resolve.');}}
+            if(cls==='Cleric'||cls==='Warlock'||cls==='Paladin'){const before=r.hp;this._hp(cls==='Cleric'?this._clericHitHeal():cls==='Warlock'?this._sunHeal():this._oathHeal());notes.push('Restore '+(r.hp-before)+' HP.');if(cls==='Warlock'){const resolve=r.resolve;this._resolve(1);notes.push('Refund '+(r.resolve-resolve)+' resolve.');}}
             if(cls==='Bard'){s.inspired=2;this._gainResource();notes.push('Gain Inspiration and inspire allies.');}
           }
         }
@@ -735,9 +888,9 @@
         const name=this._class().signature.name;let story='';
         switch(cls){
           case 'Ranger':s.signatureUsed=true;s.snared=true;s.mark=true;guard=true;this._resolve(-1);story='You mark your prey and guard while briar roots clutch its feet. Its next physical attack has −4 hit.';break;
-          case 'Cleric':result=this._cure();break;
-          case 'Warlock':s.hex=true;this._hp(-4);const old=r.corruption;this._corrupt(4);story='Your blood seals a witchmark (+ '+(r.corruption-old)+' corruption). Your hits gain 4 damage and the foe loses 3 physical hit.';break;
-          case 'Bard':this._gainResource(-1);s.discord=true;this._healAllies(3);story='Discordant notes mend your allies and disrupt the enemy’s next physical attack (−5 hit).';break;
+          case 'Cleric':result=this._cure();if(this._hasFeature('radiant-bulwark')){guard=true;result.story+=' Radiant Bulwark guards you.';}break;
+          case 'Warlock':s.hex=true;this._hp(-4);const old=r.corruption;this._corrupt(4);story='Your blood seals a witchmark (+ '+(r.corruption-old)+' corruption). Your hits gain '+this._hexDamage()+' damage and the foe loses '+this._hexPenalty()+' physical hit.';break;
+          case 'Bard':this._gainResource(-1);s.discord=true;this._healAllies(this._discordHeal());story='Discordant notes mend your allies and disrupt the enemy’s next physical attack (−'+this._discordPenalty()+' hit).';break;
         }
         if(!result)result=this._result('success',name.toUpperCase(),story);
       }else if(racial){
@@ -750,8 +903,8 @@
           case 'Rogue':s.hidden=true;r.uses=Math.min(r.maxUses,r.uses+1);story='You slip into smoke, recovering one spent use. Your next attack gains +4 to hit and +9 damage and is guarded.';break;
           case 'Cleric':this._hp(Math.max(9,Math.ceil(r.maxHP*.30)));this._healAllies(5);story='The radiant ward restores '+(r.hp-before)+' HP, mends allies and guards you.';break;
           case 'Wizard':s.ward=1;r.uses=Math.min(r.maxUses,r.uses+1);story='An arcane ward protects this action and the next, replenishing a spent spell use.';break;
-          case 'Warlock':this._corrupt(4);this._hp(5);this._resolve(2);s.pact=2;r.uses=Math.min(r.maxUses,r.uses+1);story='Blood-pact magic guards you, heals '+(r.hp-before)+' HP, restores resolve and a spent use, and empowers your next two attacks, at a corruption cost.';break;
-          case 'Paladin':this._hp(6);this._corrupt(-12);s.blessing=2;story='You consecrate the ground, casting out corruption and restoring '+(r.hp-before)+' HP. Your next two successful attacks heal you.';break;
+          case 'Warlock':this._corrupt(4);this._hp(5);this._resolve(2);s.pact=this._pactRounds();r.uses=Math.min(r.maxUses,r.uses+1);story='Blood-pact magic guards you, heals '+(r.hp-before)+' HP, restores resolve and a spent use, and empowers your next '+this._pactRounds()+' attacks, at a corruption cost.';break;
+          case 'Paladin':this._hp(this._oathHeal());this._corrupt(-12);s.blessing=2;story='You consecrate the ground, casting out corruption and restoring '+(r.hp-before)+' HP. Your next two successful attacks heal you.';break;
           case 'Bard':s.anthem=true;this._healAllies(6);story='You rally your expedition: +2 to hit and +'+this._anthemDamage()+' damage for yourself and every ally until the fight ends.';break;
         }
         result=this._result('success',def.technique.toUpperCase(),story);
@@ -770,7 +923,7 @@
       const r=this.run,b=r.combat,beforePlayer=this._before(),burning=this._classState().burning;
       const {result,guard}=this._classCombatAct(id);
       if(!result)return this._result('choice','WAIT','You watch the shadows.');
-      if(burning&&b.hp>0){const damage=Math.min(3,b.hp);b.hp-=damage;this._classState().burning--;result.story+=' Cinder embers deal '+damage+' fire damage.';}
+      if(burning&&b.hp>0){const damage=Math.min(this._burnDamage(),b.hp);b.hp-=damage;this._classState().burning--;result.story+=' Cinder embers deal '+damage+' fire damage.';}
       this._log(result.title+': '+result.story+(result.roll!==undefined?' (d20 '+result.roll+signed(result.modifier)+' vs '+result.target+').':''));
       result.playerChanges=this._changes(beforePlayer,null);
       result.playerAction={...result,changes:result.playerChanges};delete result.playerAction.playerChanges;
@@ -961,6 +1114,7 @@
       const r=this.run;if(!r)return;
       r.phase=phase;r.endReason=reason;r.combat=null;r.doors=[];r.room=null;
       if(this._progression())r.pendingPerks=0;
+      if(this._expanded()){r.pendingFeats=[];delete r.levelupResumeDoors;}
       if(!r.finalized){
         const modern=this._progression(),victory=phase==='victory',earned=Math.ceil(Math.max(0,r.floor*2+(victory?(modern?18:12):0))*(r.difficulty==='ascendant'?1.25:1));
         r.runEssence=earned;r.finalized=true;r.newUnlocks=[];r.ascendantJustUnlocked=false;
@@ -988,7 +1142,7 @@
       return {reachedFloor:r.floor,maxFloor:r.maxFloor,level:r.level,roomsCleared:r.roomsCleared||0,bosses:defeated.map(id=>({id,name:C().enemies[id]?.name||id})),essence:r.runEssence||0,relicCount:r.relics.length,newUnlocks:[...(r.newUnlocks||[])],ascendantUnlocked:!!r.ascendantJustUnlocked,difficulty:r.difficulty||'normal',victory:r.phase==='victory'};
     }
     getView(){
-      const r=this.run,m=this.meta,base={run:r,meta:m,devMode:this.devMode,result:r?.outcome||null,items:r?this._inventory():null,intent:r?.phase==='combat'?this._intentView():null,campaign:this._campaign(),classCombat:r?this._classView():null,raceTrait:r?this._raceView():null,perks:r?this._perkView():[],summary:this._summary()};
+      const r=this.run,m=this.meta,base={run:r,meta:m,devMode:this.devMode,result:r?.outcome||null,items:r?this._inventory():null,intent:r?.phase==='combat'?this._intentView():null,campaign:this._campaign(),classCombat:r?this._classView():null,raceTrait:r?this._raceView():null,perks:r?this._perkView():[],progression:r?this._progressionView():null,summary:this._summary()};
       if(!r)return {...base,phase:'title',title:'The Ashen Spire',subtitle:'An expedition beyond the known world',story:'Choose a new expedition to enter the tower.',art:'art/spire.webp',options:[]};
       const phase=r.phase;
       let title='',subtitle='Floor '+r.floor+' / '+r.maxFloor,story='',art='art/crypts.webp',options=[];
@@ -998,13 +1152,13 @@
         art=base.campaign.act>=2?'art/forge.webp':'art/crypts.webp';
         options=r.doors.map(d=>item(d.id,d.label,d.desc,this._roomType(d.kind).label,false,{kind:d.kind,art:d.art,floor:d.floor,risk:d.risk||this._doorInfo(d.kind).risk,rewardHint:d.rewardHint||this._doorInfo(d.kind).rewardHint,...(d.enemy&&C().enemies[d.enemy]?{enemyPreview:this._enemyStats(d.enemy,d.floor)}:{})}));
         if(r.potions>0&&r.hp>0&&r.hp<r.maxHP)options.push(item('road-potion','Drink healing draught','Restore '+this._draughtRange()+' HP before entering the next chamber.','Draught',false,{item:base.items.draught,art:base.items.draught.art,sfx:'heal'}));
-        if(r.class==='Cleric'&&r.hp>0&&r.hp<r.maxHP)options.push(item('road-prayer','Cure Wounds','Heal up to '+this._cureAmount()+' HP before entering the next chamber. Costs 3 Resolve.','Class signature',r.resolve<3,{classAction:true,cost:{uses:0,resolve:3},sfx:'heal'}));
+        if(r.class==='Cleric'&&r.hp>0&&r.hp<r.maxHP)options.push(item('road-prayer','Cure Wounds','Heal up to '+this._cureAmount()+' HP before entering the next chamber. Costs '+this._cureCost()+' Resolve.','Class signature',r.resolve<this._cureCost(),{classAction:true,cost:{uses:0,resolve:this._cureCost()},sfx:'heal'}));
       }else if(phase==='combat'){
         const b=r.combat,e=C().enemies[b.id],k=this._class();title=e.name;story=this._enemyDescription(b.id);art=e.art||'art/crypts.webp';subtitle='Floor '+r.floor+' / '+r.maxFloor+' · Round '+b.turn+(b.kind==='boss'?' · Boss':b.kind==='elite'?' · Elite':'');
         const weapon=this._gear('weapon');
         options=[
           ...this._classOptions(),
-          item('guard','Guard','Gain +'+(4+this._bonus('bonusGuard'))+' AC and halve incoming damage. Can dull dread pulses.','Defense',false,{sfx:this._sfx('guard')}),
+          item('guard','Guard','Gain +'+this._guardBonus()+' AC and halve incoming damage. Can dull dread pulses.','Defense',false,{sfx:this._sfx('guard')}),
           item('potion','Drink healing draught','Restore '+this._draughtRange()+' HP; the enemy takes its turn.','Healing',r.potions<=0||r.hp>=r.maxHP,{item:base.items.draught,sfx:this._sfx('potion')}),
           item('summon','Summon '+k.summon.name,'Costs 3 resolve. Once per encounter · lasts '+(3+this._bonus('summonTurns'))+' rounds.','Summon',b.summoned||r.resolve<3,{sfx:this._sfx('summon')})
         ];
@@ -1017,7 +1171,9 @@
       }else if(phase==='rest'){
         title='A sanctioned refuge';story='A rune-bound hearth burns without smoke. Recover your strength, meditate, or gather supplies. The sanctuary allows only one respite before its wards fade.';art='art/sanctuary.webp';options=[item('rest-heal','Rest at the ember','Restore '+this._restPercent()+'% of max HP, 2 resolve, reduce corruption by 6 and mend allies.'+(this._gateRest()?' Gain 1 guardian-preparation draught.':''),'Rest'),item('rest-meditate','Meditate','Restore 6 resolve, reduce corruption by 18 and heal allies slightly.'+(this._gateRest()?' Gain 1 guardian-preparation draught.':''),'Resolve'),item('rest-supplies','Gather healing herbs','Gain '+(this._gateRest()?2:1)+' draught'+(this._gateRest()?'s':'')+' and heal allies slightly.','Supplies',false,{item:base.items.draught,art:base.items.draught.art}),item('continue','Press onward','Leave the refuge undisturbed.','Leave')];
       }else if(phase==='levelup'){
-        title='Level up · Choose a path';story='Your victories have forged experience into strength. Choose a lasting specialization for this expedition. '+r.pendingPerks+' choice'+(r.pendingPerks===1?'':'s')+' remaining.';art='art/sanctuary.webp';subtitle='Level '+r.level+' · '+r.pendingPerks+' specialization'+(r.pendingPerks===1?'':'s')+' awaiting selection';options=this._perkOptions();
+        const pending=base.progression.pending,feat=pending?.kind==='feat';
+        title=feat?'Milestone · Choose a feat':'Level up · Choose a path';story=feat?'A new feat is available from level '+pending.level+'. Choose a lasting talent for this expedition.':'Your victories have forged experience into strength. Choose a lasting specialization for this expedition.';
+        art='art/sanctuary.webp';subtitle='Level '+(pending?.level||r.level)+' · '+(feat?'Feat':'Specialization')+' awaiting selection';options=this._levelupOptions();
       }else if(terminal(phase)){
         title=phase==='victory'?'The tower has fallen':'The flame goes out';story=(r.endReason||'Your expedition has ended.')+' You earned '+r.runEssence+' essence. New starting relics unlock at depth milestones.'+(r.ascendantJustUnlocked?' Ascendant difficulty unlocked.':'');art=phase==='victory'?'art/spire.webp':'art/crypts.webp';subtitle='Reached floor '+r.floor+' / '+r.maxFloor;options=[];
       }
@@ -1036,10 +1192,10 @@
       else if(r.phase==='reward'||r.phase==='treasure')result=this._rewardAct(id);
       else if(r.phase==='merchant')result=this._shopAct(id);
       else if(r.phase==='rest')result=this._restAct(id);
-      else if(r.phase==='levelup')result=this._perkAct(id);
+      else if(r.phase==='levelup')result=id.startsWith('feat-')?this._featAct(id):this._perkAct(id);
       if(result){
         result.changes=this._changes(before,this._killed);
-        result.selection={id:opt.id,label:opt.label,description:opt.description,tag:opt.tag,...(opt.sfx?{sfx:opt.sfx}:{}),...(opt.raceAction?{raceAction:true}:{}),...(opt.art?{art:opt.art}:{}),...(opt.item?{item:opt.item}:{}),...(opt.perk?{perk:opt.perk}:{}),...(opt.classAction?{classAction:true,cost:opt.cost}: {})};
+        result.selection={id:opt.id,label:opt.label,description:opt.description,tag:opt.tag,...(opt.sfx?{sfx:opt.sfx}:{}),...(opt.raceAction?{raceAction:true}:{}),...(opt.art?{art:opt.art}:{}),...(opt.item?{item:opt.item}:{}),...(opt.perk?{perk:opt.perk}:{}),...(opt.feat?{feat:opt.feat}:{}),...(opt.classAction?{classAction:true,cost:opt.cost}: {})};
         result.acquired=this._acquisitions(itemBefore,phase,opt);
         r.outcome=result;this._log(result.title+': '+result.story);
       }
@@ -1061,10 +1217,10 @@
       if(!this.run||terminal(this.run.phase))this.newRun({name:'Test Wanderer'});
       const r=this.run;
       // A sandbox can test the expanded content from any legacy save, with no persistent migration.
-      if(r.maxFloor!==CAMPAIGN_FLOORS&&(floor>r.maxFloor||kind==='levelup'||['library','alchemy','trial'].includes(kind))){r.maxFloor=CAMPAIGN_FLOORS;r.difficulty='normal';r.perks={};r.pendingPerks=0;r.defeatedBosses=[];}
-      this._refreshUses(true);if(r.hp<=0)this.devRefill();r.floor=floor-1;r.path=r.path.filter(p=>p.floor<floor);r.outcome=null;r.pendingPerks=0;
+      if(r.maxFloor!==CAMPAIGN_FLOORS&&(floor>r.maxFloor||['levelup','feat'].includes(kind)||['library','alchemy','trial'].includes(kind))){r.maxFloor=CAMPAIGN_FLOORS;r.difficulty='normal';r.perks={};r.pendingPerks=0;r.pendingFeats=[];r.featChoices=[];r.progressionVersion=1;r.defeatedBosses=[];}
+      this._refreshUses(true);if(r.hp<=0)this.devRefill();r.floor=floor-1;r.path=r.path.filter(p=>p.floor<floor);r.outcome=null;r.pendingPerks=0;r.pendingFeats=[];delete r.levelupResumeDoors;
       if(kind==='route'){this._route();return this.getView()}
-      if(kind==='levelup'){r.floor=Math.min(floor,r.maxFloor-1);r.pendingPerks=1;this._route();return this.getView()}
+      if(kind==='levelup'||kind==='feat'){r.floor=Math.min(floor,r.maxFloor-1);if(kind==='feat'){const level=FEAT_LEVELS.find(n=>!(r.featChoices||[]).some(f=>f.level===n));if(level){if(r.level<level)this._xp((level-3)*this._levelStep()-r.xp);r.pendingPerks=0;r.pendingFeats=[level];}}else r.pendingPerks=1;this._route();return this.getView()}
       if(!['combat','elite','boss','merchant','rest','treasure','reward',...EVENT_KINDS].includes(kind))kind='combat';
       if(kind==='reward'){r.floor=floor;r.room=null;r.combat=null;this._prepareReward('elite');return this.getView()}
       this._enterRoom(this._door(kind,floor,0));return this.getView();
@@ -1084,5 +1240,7 @@
     }
     devGiveRelic(id){if(this.devMode&&this.run)this._addRelic(id);return this.getView()}
   }
+  C().classFeatures=CLASS_FEATURES;
+  C().featLevels=FEAT_LEVELS;
   globalThis.SpireEngine=SpireEngine;
 })();

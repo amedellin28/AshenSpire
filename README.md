@@ -1,7 +1,7 @@
 # The Ashen Spire
 An original D&D-inspired turn-based roguelite, independent of The Long Night campaign.
 
-**v0.7 — The Starless Ascent** expands new expeditions to 60 shifting floors across five acts. Discover branching routes, illustrated NPC encounters, class-specific equipment, relic synergies, and recruitable allies. Defeat five guardians, including two new late-game bosses, and develop your character to level 16. Existing 10-, 15-, and 36-floor expeditions retain their original lengths. This release includes the v0.6 class, race, combat, and accessibility improvements. Run progress and permanent unlocks remain local to your browser; production and test builds use separate storage namespaces.
+**v0.8 — Heroic Milestones** makes character levels meaningful in Ashen Spire's 60-floor, five-act expedition. Earn class talents at levels 5, 9 and 13, choose feats at levels 4, 8, 12 and 16, and continue choosing specializations. The interface explains actual level rewards and your next milestone. Enemy intent is now a single action label, and longer contextual soundtracks crossfade between rooms and at playlist seams. Existing save lengths and earned progress are preserved; game progress and permanent unlocks remain local to the browser.
 
 ## Play locally
 No dependencies or build step. From the repository root:
@@ -134,3 +134,15 @@ Run all regression tests:
 for test in scripts/test*.cjs; do node "$test"; done
 node scripts/simulate-game.cjs 8
 ```
+
+
+## v0.8 — Heroic Milestones
+
+- Every level increases maximum HP and restores some health; each third modern level adds attack/damage, ally proficiency, and improved draughts. The XP bar shows the next level and upcoming milestone.
+- In the 60-floor expedition, each of the eight classes gains three automatic, distinct ability improvements at levels 5, 9 and 13 (24 class talents total). Examples include Fighter Second Wind, Cleric Channel Divinity, Wizard Arcane Recovery and Rogue Uncanny Evasion.
+- At levels 4, 8, 12 and 16, choose one of nine one-time feats: Tough, Mental Reserve, Skill Expert, Fortune’s Favor, Defensive Duelist, Field Medic, Tactical Adept, Inspiring Leader or Ability Improvement. Feats remain active for that expedition and are separate from ordinary specializations.
+- Level-up screens list the actual earned benefits, show feat and specialization choices separately, and celebrate each acquisition with a manual result reveal. Character creation shows class progression. Developer tools can jump directly to a feat choice.
+- Updated 60-floor saves retain earned perks, XP, equipment, and routes; earned milestone feat choices are queued after the current room (or immediately at a route screen). Older 10/15/36-floor campaigns retain their original mechanics and lengths.
+- The enemy telegraph now shows only the planned action; actual dice math and outcomes remain in the action result and log.
+- Thirteen original instrumental tracks (96–120 seconds, over 22 minutes total) cover exploration, sanctuary, merchant, mysteries, treasure, physical and magical enemies, elites, and guardians. Existing soundtrack cues remain in rotating contextual playlists. 1.8-second room crossfades and 4-second playlist overlaps avoid hard cuts. Audio preferences and the mute toggle are preserved.
+- Late 60-floor guardians have been tuned to account for character power growth. The final seeded simulation produced 26/64 victories (40.6%), with no stalls; all 31 summit attempts reached level 16 and chose the final feat before entering the final gate. These are automated heuristics, not human playtest win rates.

@@ -63,6 +63,7 @@
   }
   function campaignAct(run,floor){return actsFor(run).find(a=>floor>=a.start&&floor<=a.end)||actsFor(run)[0]}
   const perkIcons={precision:'weapon',power:'weapon',fortitude:'potion',armor:'shield',focus:'lantern',mastery:'experience'};
+  const featIcons={tough:'shield','mental-reserve':'lantern','skill-expert':'journal',lucky:'relic','defensive-duelist':'weapon','field-medic':'potion','tactical-adept':'experience','inspiring-leader':'pack',ability:'experience'};
   function difficultyName(id){return id==='ascendant'?'Ascendant':'Standard'}
 
   let screen='title', liveView=null, step=0, dialog='', previousDevScreen='title', busy=false, renderToken=0, artViewer=null;
@@ -73,7 +74,7 @@
   // Audio stays independent of the engine and begins only on a real interaction.
   let audioPref={music:true,sfx:true,volume:.55};
   try{audioPref={...audioPref,...JSON.parse(localStorage.getItem(audioKey)||'{}')}}catch{}
-  const music=new Audio(),effects={select:new Audio('sfx/select.mp3'),roll:new Audio('sfx/roll.mp3'),success:new Audio('sfx/success.mp3'),failure:new Audio('sfx/failure.mp3'),enemyHit:new Audio('sfx/enemy-hit.mp3'),enemyMiss:new Audio('sfx/enemy-miss.mp3'),enemyDread:new Audio('sfx/enemy-dread.mp3')};
+  const effects={select:new Audio('sfx/select.mp3'),roll:new Audio('sfx/roll.mp3'),success:new Audio('sfx/success.mp3'),failure:new Audio('sfx/failure.mp3'),enemyHit:new Audio('sfx/enemy-hit.mp3'),enemyMiss:new Audio('sfx/enemy-miss.mp3'),enemyDread:new Audio('sfx/enemy-dread.mp3')};
   const attackCues=['sword','blunt','bow','dagger','fire','arcane','radiant','shadow','nature','thunder','heal','enemy'];
   for(const cue of attackCues){effects['attack-'+cue]=new Audio('sfx/attack-'+cue+'.mp3');effects['attack-'+cue].preload='none';}
   const effectFallback={enemyHit:'sfx/failure.mp3',enemyMiss:'sfx/select.mp3',enemyDread:'sfx/failure.mp3',...Object.fromEntries(attackCues.map(cue=>['attack-'+cue,cue==='enemy'?'sfx/enemy-hit.mp3':'sfx/success.mp3']))};
@@ -81,25 +82,124 @@
   const actionCue=(cue,fallback)=>attackCues.includes(cue)?'attack-'+cue:fallback;
   const spellCues=['fire','arcane','radiant','shadow','nature','thunder'];
   for(const [name,path] of Object.entries(effectFallback))effects[name].addEventListener('error',()=>{if(!effects[name].src.endsWith('/'+path)){effects[name].src=path;effects[name].load();}});
+  // Context playlists rotate instead of repeating a single short cue. The two
+  // independent audio decks overlap both room transitions and playlist seams.
   const tracks={
-    approach:{file:'spire-approach.mp3',title:'The Approach',fallback:'explore.mp3'},
-    depths:{file:'spire-depths.mp3',title:'The Depths',fallback:'explore.mp3'},
-    hollow:{file:'hollow-crown.mp3',title:'The Hollow Crown',fallback:'spire-depths.mp3'},
-    drowned:{file:'drowned-reliquary.mp3',title:'The Drowned Reliquary',fallback:'spire-depths.mp3'},
-    starless:{file:'starless-citadel.mp3',title:'The Starless Citadel',fallback:'hollow-crown.mp3'},
-    emperor:{file:'emperor-final.mp3',title:'The Hollow Emperor',fallback:'sovereign-final.mp3'},
-    finalBoss:{file:'sovereign-final.mp3',title:'The Cinder Sovereign',fallback:'spire-boss.mp3'},
-    battle:{file:'spire-battle.mp3',title:'Steel and Ash',fallback:'combat.mp3'},
-    boss:{file:'spire-boss.mp3',title:'The Sovereign',fallback:'combat.mp3'},
-    refuge:{file:'explore.mp3',title:'A Moment of Refuge',fallback:'spire-approach.mp3'}
+    approach:{files:['exploration-v8.mp3','spire-approach.mp3'],title:'The Approach',fallback:'explore.mp3'},
+    depths:{files:['spire-depths.mp3','exploration-v8.mp3'],title:'The Depths',fallback:'explore.mp3'},
+    hollow:{files:['hollow-crown.mp3','upper-realms-v8.mp3'],title:'The Hollow Crown',fallback:'spire-depths.mp3'},
+    drowned:{files:['drowned-reliquary.mp3','upper-realms-v8.mp3'],title:'The Drowned Reliquary',fallback:'spire-depths.mp3'},
+    starless:{files:['upper-realms-v8.mp3','starless-citadel.mp3'],title:'The Starless Citadel',fallback:'hollow-crown.mp3'},
+    sanctuary:{files:['sanctuary-v8.mp3','explore.mp3'],title:'Sanctuary',fallback:'explore.mp3'},
+    merchant:{files:['merchant-v8.mp3'],title:'The Wandering Merchant',fallback:'explore.mp3'},
+    mystery:{files:['mystery-v8.mp3','upper-realms-v8.mp3'],title:'Secrets of the Spire',fallback:'spire-depths.mp3'},
+    treasure:{files:['treasure-v8.mp3'],title:'Relics of Wonder',fallback:'explore.mp3'},
+    battle:{files:['battle-beasts-v8.mp3','spire-battle.mp3'],title:'Steel and Ash',fallback:'combat.mp3'},
+    arcane:{files:['battle-arcane-v8.mp3','spire-battle.mp3'],title:'Arcane Threat',fallback:'combat.mp3'},
+    elite:{files:['elite-v8.mp3','spire-battle.mp3'],title:'Elite Adversary',fallback:'combat.mp3'},
+    boss:{files:['boss-v8.mp3','spire-boss.mp3'],title:'Guardian at the Gate',fallback:'spire-boss.mp3'},
+    architect:{files:['architect-v8.mp3','boss-v8.mp3','spire-boss.mp3'],title:'The Astral Architect',fallback:'spire-boss.mp3'},
+    sovereign:{files:['sovereign-final.mp3','boss-v8.mp3'],title:'The Cinder Sovereign',fallback:'spire-boss.mp3'},
+    leviathan:{files:['leviathan-v8.mp3','boss-v8.mp3','spire-boss.mp3'],title:'The Salt Leviathan',fallback:'spire-boss.mp3'},
+    emperor:{files:['summit-v8.mp3','emperor-final.mp3','boss-v8.mp3'],title:'The Hollow Emperor',fallback:'sovereign-final.mp3'}
   };
-  music.loop=true;music.preload='none';let audioStarted=false,musicTrack='',musicPath='',musicFallbackStage=0;
+  const arcaneFoes=new Set(['iron-wraith','sporeling','flame-adept','prism-sentinel','pale-thorn','mirror-harrier','ash-seraph','hollow-pilgrim','anchor-wraith','drowned-cantor','void-scrivener','eclipse-monk','null-weaver']);
+  const bossTracks={'gravewarden':'boss','astral-architect':'architect','sovereign':'sovereign','salt-leviathan':'leviathan','hollow-emperor':'emperor'};
+  let audioStarted=false,musicTrack='',musicIndex=0,activeDeck=-1,musicTransition=null,fadeTimer=null;
+  const musicDecks=[new Audio(),new Audio()].map(audio=>({audio,file:'',fallbackCount:0}));
+  for(const deck of musicDecks){deck.audio.loop=false;deck.audio.preload='none';deck.audio.volume=0;}
   const saveAudio=()=>{try{localStorage.setItem(audioKey,JSON.stringify(audioPref))}catch{}};
   function sfx(name){if(!audioStarted||!audioPref.sfx)return;const e=effects[name];if(!e)return;for(const a of Object.values(effects)){a.pause();try{a.currentTime=0}catch{}}e.volume=(name==='enemyHit'||name==='enemyDread') ? .76 : .62;e.play().catch(()=>{});}
-  function selectTrack(){if(screen!=='game'||!engine.run)return 'approach';const r=engine.run;if(r.phase==='combat')return r.combat?.kind==='boss'?(r.floor===maxFloorOf(r)?(r.maxFloor>36?'emperor':'finalBoss'):r.combat?.id==='sovereign'?'finalBoss':'boss'):'battle';if(r.phase==='rest'||r.phase==='merchant')return 'refuge';const floor=r.floor+(r.phase==='route'?1:0);const act=campaignAct(r,floor),index=actsFor(r).findIndex(a=>a.start===act.start);return ['approach','depths','hollow','drowned','starless'][index]||'approach';}
-  function playMusicPath(file){musicPath=file;music.src='music/'+file;if(audioStarted&&audioPref.music)music.play().catch(()=>{});}
-  music.addEventListener('error',()=>{const spec=tracks[musicTrack];if(!spec||musicFallbackStage>=2)return;musicFallbackStage++;const fallback=musicFallbackStage===1?spec.fallback:musicTrack==='battle'||musicTrack==='boss'||(musicTrack==='finalBoss'||musicTrack==='emperor')?'combat.mp3':'explore.mp3';if(fallback!==musicPath)playMusicPath(fallback);});
-  function updateMusic(){if(!audioStarted||!audioPref.music){music.pause();return;}const key=selectTrack();music.volume=clamp(number(audioPref.volume,.55),0,1);if(key!==musicTrack){musicTrack=key;musicFallbackStage=0;playMusicPath(tracks[key].file)}else if(music.paused&&!music.error)music.play().catch(()=>{});}
+  function musicContext(currentScreen,r){
+    if(currentScreen!=='game'||!r)return 'approach';
+    if(r.phase==='combat'){
+      if(r.combat?.kind==='boss')return bossTracks[r.combat.id]||'boss';
+      if(r.combat?.kind==='elite')return 'elite';
+      return arcaneFoes.has(r.combat?.id)?'arcane':'battle';
+    }
+    if(r.phase==='rest'||r.phase==='event'&&['shrine','camp'].includes(r.room?.kind))return 'sanctuary';
+    if(r.phase==='merchant'||r.phase==='event'&&['forge','alchemy'].includes(r.room?.kind))return 'merchant';
+    if(r.phase==='reward'||r.phase==='treasure'||r.phase==='levelup'||r.phase==='victory')return 'treasure';
+    if(r.phase==='event')return 'mystery';
+    const floor=r.floor+(r.phase==='route'?1:0),act=campaignAct(r,floor),index=actsFor(r).findIndex(a=>a.start===act.start);
+    return ['approach','depths','hollow','drowned','starless'][index]||'approach';
+  }
+  function selectTrack(){return musicContext(screen,engine.run);}
+  const musicVolume=()=>clamp(number(audioPref.volume,.55),0,1);
+  const canPlayMusic=()=>audioStarted&&audioPref.music;
+  function assignMusic(deck,file,preload='auto'){
+    deck.audio.preload=preload;
+    if(deck.file!==file||deck.audio.error){deck.file=file;deck.audio.src='music/'+file;deck.audio.load?.();}
+    try{deck.audio.currentTime=0}catch{}
+  }
+  function prefetchMusic(){
+    if(!canPlayMusic()||activeDeck<0||musicTransition)return;
+    const spec=tracks[musicTrack],deck=musicDecks[1-activeDeck];
+    deck.audio.pause();deck.audio.volume=0;
+    assignMusic(deck,spec.files[(musicIndex+1)%spec.files.length]);
+  }
+  function settleMusic(prefetch=true){
+    if(fadeTimer!==null){clearInterval(fadeTimer);fadeTimer=null;}
+    musicTransition=null;
+    musicDecks.forEach((d,i)=>{if(i!==activeDeck){d.audio.pause();d.audio.volume=0;}else d.audio.volume=musicVolume();});
+    if(prefetch)prefetchMusic();
+  }
+  function playDeck(deck){try{return Promise.resolve(deck.audio.play());}catch(e){return Promise.reject(e);}}
+  function musicError(deck){
+    if(musicDecks[activeDeck]!==deck||!canPlayMusic())return;
+    const spec=tracks[musicTrack];
+    const fallback=deck.fallbackCount++===0?spec.fallback:spec.fallback==='combat.mp3'?'spire-battle.mp3':'explore.mp3';
+    if(deck.fallbackCount>2||!fallback||deck.file===fallback){settleMusic(false);return;}
+    settleMusic(false);assignMusic(deck,fallback);
+    playDeck(deck).catch(()=>{if(deck.audio.error)musicError(deck);});
+  }
+  function startMusic(key,index=0,reason='context'){
+    if(!canPlayMusic())return;
+    if(musicTransition)settleMusic(false);
+    const previous=activeDeck,old=previous>=0?musicDecks[previous]:null,spec=tracks[key],file=spec.files[index%spec.files.length];
+    const next=previous<0?0:1-previous,deck=musicDecks[next];
+    musicTrack=key;musicIndex=index%spec.files.length;activeDeck=next;
+    deck.fallbackCount=0;assignMusic(deck,file);deck.audio.volume=0;
+    const transition={from:previous,to:next};musicTransition=transition;
+    const fadeMs=reason==='loop'?4000:1800,steps=Math.ceil(fadeMs/50);
+    playDeck(deck).then(()=>{
+      if(musicTransition!==transition||!canPlayMusic())return;
+      let tick=0;
+      fadeTimer=setInterval(()=>{
+        if(musicTransition!==transition||!canPlayMusic()){settleMusic(false);return;}
+        const t=Math.min(1,++tick/steps);
+        // Equal-power blend: no sudden loudness drop during the overlap.
+        deck.audio.volume=musicVolume()*Math.sin(t*Math.PI/2);
+        if(old)old.audio.volume=musicVolume()*Math.cos(t*Math.PI/2);
+        if(t>=1)settleMusic();
+      },50);
+    }).catch(()=>{
+      if(musicTransition!==transition)return;
+      if(deck.audio.error)musicError(deck);
+      else settleMusic(false);
+    });
+  }
+  for(const deck of musicDecks){
+    deck.audio.addEventListener('error',()=>musicError(deck));
+    deck.audio.addEventListener('timeupdate',()=>{
+      if(musicDecks[activeDeck]!==deck||musicTransition||!canPlayMusic())return;
+      const {duration,currentTime}=deck.audio;
+      if(Number.isFinite(duration)&&duration>8&&duration-currentTime<=4.15&&currentTime>4)startMusic(musicTrack,musicIndex+1,'loop');
+    });
+    deck.audio.addEventListener('ended',()=>{
+      if(musicDecks[activeDeck]===deck&&!musicTransition&&canPlayMusic())startMusic(musicTrack,musicIndex+1,'loop');
+    });
+  }
+  function updateMusic(){
+    if(!canPlayMusic()){settleMusic(false);for(const d of musicDecks)d.audio.pause();return;}
+    const key=selectTrack();
+    if(key!==musicTrack||activeDeck<0){startMusic(key);return;}
+    const deck=musicDecks[activeDeck];
+    if(!musicTransition){
+      deck.audio.volume=musicVolume();
+      if(deck.audio.paused&&!deck.audio.error)playDeck(deck).catch(()=>{});
+    }
+  }
   function wakeAudio(){if(!audioStarted){audioStarted=true;updateMusic()}}
   function settings(){return '<div class="audio-tools">'+btn('music',audioPref.music?'Music on':'Music off','utility '+(audioPref.music?'on':''),'aria-pressed="'+audioPref.music+'" title="'+esc('Soundtrack: '+tracks[selectTrack()].title)+'"')+btn('sfx',audioPref.sfx?'SFX on':'SFX off','utility '+(audioPref.sfx?'on':''),'aria-pressed="'+audioPref.sfx+'"')+'</div>';}
   function brand(){return '<div class="brand"><span class="brand-mark" aria-hidden="true">◆</span><span>ASHEN <b>SPIRE</b></span>'+(testBuild?'<span class="test-pill" title="Changes here are separate from the live game">TEST BUILD</span>':'')+'</div>';}
@@ -126,8 +226,13 @@
     const cl=selectedClass(),base=baseScores(),con=Number.isFinite(base[2])?bonus(base[2]+number(selectedRace().bonus?.[2])):0;
     return '<aside class="creation-summary panel"><div class="creation-preview">'+portraitButton(draft.race,draft.class,draft.name.trim(),'creation-portrait-button','creation-portrait')+'<div class="creation-preview-title"><span>EXPEDITIONER</span><h2>'+esc(draft.name.trim()||'Unnamed adventurer')+'</h2><p>'+esc(draft.race)+' · '+esc(draft.class)+'</p></div></div><div class="summary-block"><h3>Character profile</h3><div class="summary-row"><span>Armor class</span><strong>'+(number(cl.ac,10)+(['Ranger','Rogue','Wizard','Warlock','Bard'].includes(draft.class)?1:0))+'</strong></div><div class="summary-row"><span>Starting health</span><strong>'+Math.max(14,number(cl.hp)+3*con+(['Rogue','Wizard'].includes(draft.class)?3:0))+'</strong></div><div class="summary-row"><span>Weapon</span><strong>'+esc(cl.weapon||'')+'</strong></div><div class="summary-row"><span>Class ability</span><strong>'+esc(cl.skill||'')+'</strong></div><div class="summary-row"><span>Expedition</span><strong>'+difficultyName(draft.difficulty)+' · '+CAMPAIGN_MAX+' floors</strong></div><p class="muted small">'+esc(classDesc(cl))+'</p></div><div class="summary-block"><h3>Trained abilities</h3><div class="skill-tags">'+(C.backgrounds[draft.background]?.skills||[]).map(k=>'<span>'+esc(k)+' +2</span>').join('')+'</div></div><div class="summary-block"><h3>Ability scores</h3><div class="summary-stats">'+statKeys.map((k,i)=>'<div><span>'+esc(k)+'</span><strong>'+(chStatValue(i)??'—')+'</strong></div>').join('')+'</div></div></aside>';
   }
+  function creationRoadmap(klass){
+    const features=C.classFeatures?.[klass];if(!features)return '';
+    const rows=Array.isArray(features)?features:Object.entries(features).map(([level,f])=>({...f,level:f.level||number(level)}));
+    return rows.length?'<details class="creation-roadmap milestone-details"><summary>'+esc(klass)+' class milestones <span>Levels 5 / 9 / 13</span></summary><div class="milestone-list">'+milestoneRows(rows)+'</div><p class="small muted">Every class also chooses feats at levels 4, 8, 12 and 16.</p></details>':'';
+  }
   function originStep(){const r=selectedRace(),cl=selectedClass(),bg=C.backgrounds[draft.background]||{};
-    return '<div class="creation-card panel"><div class="section-heading"><div><p class="kicker">CHARACTER CREATION</p><h2>Choose your origin</h2></div></div><label class="field">Character name<input id="name-input" data-draft="name" value="'+esc(draft.name)+'" type="text" placeholder="Enter a name…" maxlength="32" autocomplete="off"></label><label class="field">Race<select data-draft="race">'+entries(C.races).map(([id])=>option(id,id,id===draft.race)).join('')+'</select></label><p class="choice-description">'+esc(r.desc)+'</p>'+traitHTML(r.trait)+'<div class="skill-tags">'+(r.bonus||[]).map((n,i)=>n?'<span>'+esc(statKeys[i])+' '+signed(n)+'</span>':'').join('')+'</div><h3 class="field-heading">Class</h3><div class="class-selector">'+entries(C.classes).map(([id,klass])=>btn('class:'+id,'<strong>'+esc(id)+'</strong><span>'+esc(klass.weapon||klass.stat)+'</span>','class-tile '+(id===draft.class?'selected':''),'aria-pressed="'+(id===draft.class)+'"')).join('')+'</div><div class="chosen-class">'+portraitButton(draft.race,draft.class,draft.name.trim(),'creation-inline-portrait','creation-inline-portrait')+'<div class="chosen-class-copy"><strong>'+esc(cl.skill||'')+'</strong><p>'+esc(classDesc(cl))+'</p>'+traitHTML(cl.signature)+' '+((cl.summon?.name)?'<span class="small muted">Summon: '+esc(cl.summon.name)+'</span>':'')+'</div></div><label class="field">Background<select data-draft="background">'+entries(C.backgrounds).map(([id])=>option(id,id,id===draft.background)).join('')+'</select></label><p class="choice-description">'+esc(bg.desc||'')+'</p><div class="skill-tags">'+(bg.skills||[]).map(k=>'<span>'+esc(k)+' trained</span>').join('')+'</div>'+creationNav('', 'Continue to ability scores')+'</div>';
+    return '<div class="creation-card panel"><div class="section-heading"><div><p class="kicker">CHARACTER CREATION</p><h2>Choose your origin</h2></div></div><label class="field">Character name<input id="name-input" data-draft="name" value="'+esc(draft.name)+'" type="text" placeholder="Enter a name…" maxlength="32" autocomplete="off"></label><label class="field">Race<select data-draft="race">'+entries(C.races).map(([id])=>option(id,id,id===draft.race)).join('')+'</select></label><p class="choice-description">'+esc(r.desc)+'</p>'+traitHTML(r.trait)+'<div class="skill-tags">'+(r.bonus||[]).map((n,i)=>n?'<span>'+esc(statKeys[i])+' '+signed(n)+'</span>':'').join('')+'</div><h3 class="field-heading">Class</h3><div class="class-selector">'+entries(C.classes).map(([id,klass])=>btn('class:'+id,'<strong>'+esc(id)+'</strong><span>'+esc(klass.weapon||klass.stat)+'</span>','class-tile '+(id===draft.class?'selected':''),'aria-pressed="'+(id===draft.class)+'"')).join('')+'</div><div class="chosen-class">'+portraitButton(draft.race,draft.class,draft.name.trim(),'creation-inline-portrait','creation-inline-portrait')+'<div class="chosen-class-copy"><strong>'+esc(cl.skill||'')+'</strong><p>'+esc(classDesc(cl))+'</p>'+traitHTML(cl.signature)+' '+((cl.summon?.name)?'<span class="small muted">Summon: '+esc(cl.summon.name)+'</span>':'')+'</div></div>'+creationRoadmap(draft.class)+'<label class="field">Background<select data-draft="background">'+entries(C.backgrounds).map(([id])=>option(id,id,id===draft.background)).join('')+'</select></label><p class="choice-description">'+esc(bg.desc||'')+'</p><div class="skill-tags">'+(bg.skills||[]).map(k=>'<span>'+esc(k)+' trained</span>').join('')+'</div>'+creationNav('', 'Continue to ability scores')+'</div>';
   }
   const methods={roll:['Roll dice','Roll 4d6, drop the lowest die. Assign six results.'],manual:['Manual rolls','Enter six ability scores from your own dice.'],buy:['Point buy','Spend up to 27 points, with scores from 8 to 15.'],array:['Standard array','Assign the fixed scores 15, 14, 13, 12, 10, 8.']};
   function scoreControl(i){
@@ -165,7 +270,7 @@
   function creationNav(back,next){return '<p id="creation-error" class="form-error" hidden></p><div class="creation-nav">'+(back?btn('prev',esc(back),'secondary'):btn('title','Cancel','text-button'))+btn('next',esc(next),'primary')+'</div>';}
   function creationScreen(){return standardHeader(btn('title','Main menu','utility'))+'<main class="creation-layout"><div class="creation-heading"><div><p class="kicker">A NEW EXPEDITION</p><h1>Forge an adventurer</h1></div>'+stageTitle()+'</div><div class="creation-columns">'+([originStep,abilityStep,relicStep][step])()+creationSummary()+'</div></main>';}
   function tooltip(label,description){return '<span class="tooltip-wrap"><span tabindex="0" class="info-mark" aria-label="'+esc(label+': '+description)+'">?</span><span class="tooltip" role="tooltip">'+esc(description)+'</span></span>';}
-  const tips={hp:'Hit points. At zero health your expedition ends unless a relic saves you. Rest and draughts restore health.',resolve:'Mental stamina. Resolve powers summons and some abilities. Dread drains it; reaching zero during a dread pulse deals HP damage.',corruption:'The Spire’s influence. 40–69 subtracts 1 from attacks and checks; 70+ subtracts 2 and new corruption costs 1 Resolve. Sanctuaries and relics can help.',ac:'Armor class. Enemy d20 attack totals must meet or exceed this threshold to hit.',xp:'Experience from trials. Gain levels over the expedition. Full expeditions grant perk choices when you level up.',uses:'Class abilities have limited uses each encounter. They renew as you enter the next battle.',gold:'Gold buys gear, potions and allies in the Spire.',potions:'Healing draughts restore 6–11 HP. Use them during combat at the cost of a turn.'};
+  const tips={hp:'Hit points. At zero health your expedition ends unless a relic saves you. Rest and draughts restore health.',resolve:'Mental stamina. Resolve powers summons and some abilities. Dread drains it; reaching zero during a dread pulse deals HP damage.',corruption:'The Spire’s influence. 40–69 subtracts 1 from attacks and checks; 70+ subtracts 2 and new corruption costs 1 Resolve. Sanctuaries and relics can help.',ac:'Armor class. Enemy d20 attack totals must meet or exceed this threshold to hit.',xp:'Earn experience from encounters. Leveling increases maximum health; full expeditions also offer specializations, class milestones and feats.',uses:'Class abilities have limited uses each encounter. They renew as you enter the next battle.',gold:'Gold buys gear, potions and allies in the Spire.',potions:'Healing draughts restore 6–11 HP. Use them during combat at the cost of a turn.'};
   function meter(label,key,val,max,cls){const value=number(val),mx=Math.max(1,number(max,1));return '<div class="meter '+cls+'"><div class="meter-label"><span>'+esc(label)+' '+tooltip(label,tips[key])+'</span><strong>'+value+' <small>/ '+mx+'</small></strong></div><div class="meter-track" role="progressbar" aria-label="'+esc(label)+'" aria-valuenow="'+clamp(value,0,mx)+'" aria-valuemin="0" aria-valuemax="'+mx+'"><div class="meter-fill" style="width:'+clamp(value/mx*100,0,100)+'%"></div></div></div>';}
   function gearList(run,items={}){return '<div class="gear-list">'+['weapon','armor'].map(slot=>{const id=run.equipment?.[slot],item=items[slot]||cleanItem(id||'starter-'+(slot==='weapon'?run.class.toLowerCase():'armor'),C.equipment?.[id]||{name:slot==='weapon'?C.classes?.[run.class]?.weapon:'Traveling armor',art:slot==='weapon'?C.classes?.[run.class]?.weaponArt:'art/items/starter-armor.webp'},slot);return itemTrigger(item,itemArt(item)+'<span class="gear-label"><small>'+esc(slot)+' '+itemRarity(item)+'</small><strong>'+esc(item.name||'Unarmed')+'</strong><span class="equipment-preview">'+(item.stats||[]).slice(0,2).map(row=>'<span>'+esc(row.label)+' <b>'+esc(row.value)+'</b></span>').join('')+'</span></span><span class="item-detail-mark" aria-hidden="true">ⓘ</span>','gear-row');}).join('')+'</div>';}
   function partyCard(id,type,run,provided){
@@ -189,8 +294,25 @@
     if(!perks?.length)return '';
     return '<section class="panel detail-panel owned-perks-panel"><div class="panel-title"><h3>Expedition perks</h3><span class="tiny">'+perks.reduce((n,p)=>n+number(p.rank),0)+'</span></div><div class="owned-perk-list">'+perks.map(p=>'<div class="owned-perk">'+icon(perkIcons[p.id]||'experience')+'<div><strong>'+esc(p.name)+'</strong><small>'+esc(p.desc)+'</small></div><span class="perk-rank" aria-label="'+esc('Rank '+p.rank+'/'+p.maxRank)+'">'+number(p.rank)+'/'+number(p.maxRank)+'</span></div>').join('')+'</div></section>';
   }
-  function adventurer(run,items={},perks=[],raceTrait){
-    return '<aside class="character-column"><section class="panel character-card"><div class="character-top">'+portraitButton(run.race,run.class,run.name||'Adventurer')+'<div><h2>'+esc(run.name||'Adventurer')+'</h2><p>'+esc(run.race)+' · '+esc(run.class)+'</p></div><span class="level-pill">LV '+number(run.level,3)+'</span></div>'+raceTraitCard(raceTrait||C.races?.[run.race]?.trait)+'<div class="resource-meters">'+meter('Health','hp',run.hp,run.maxHP,'health')+meter('Resolve','resolve',run.resolve,run.maxResolve,'resolve')+meter('Corruption','corruption',run.corruption,100,'corruption')+(run.uses!==undefined?meter('Class ability','uses',run.uses,run.maxUses||2,'ability'):'')+'</div><div class="resource-grid">'+resourceItem(items.gold||cleanItem('gold',C.items?.gold||{name:'Gold',art:'art/items/gold.webp',desc:tips.gold},'gold'),run.gold,'Gold')+resourceItem(items.draught||cleanItem('draught',C.items?.draught||{name:'Healing draught',art:'art/items/draught.webp',desc:tips.potions},'draught'),run.potions,'Draughts')+'<div class="resource-icon">'+icon('shield')+'<span><strong>'+number(run.ac)+'</strong><small>AC '+tooltip('Armor class',tips.ac)+'</small></span></div><div class="resource-icon">'+icon('experience')+'<span><strong>'+number(run.xp)+'</strong><small>XP '+tooltip('Experience',tips.xp)+'</small></span></div></div></section><section class="panel detail-panel"><h3>Ability scores</h3><div class="game-stats">'+statKeys.map((k,i)=>'<div title="'+esc(statLabels[i])+'"><span>'+esc(k)+'</span><strong>'+esc(run.stats?.[i]??'—')+'</strong><small>'+signed(bonus(run.stats?.[i]??10))+'</small></div>').join('')+'</div></section><section class="panel detail-panel"><h3>Equipment</h3>'+gearList(run,items)+'</section>'+ownedPerks(perks)+'<section class="panel detail-panel"><h3>Companions & summons</h3>'+(run.pet?partyCard(run.pet,'pet',run,items.pet):'')+((run.companions||[]).map(id=>partyCard(id,'companion',run,items.companions?.find(x=>x.id===id))).join(''))+(run.combat?.summon?partyCard('summon','summon',run,items.summon):'')+(!run.pet&&!(run.companions||[]).length&&!run.combat?.summon?'<p class="small muted">Meet allies and tame a pet through the Spire’s events.</p>':'')+'</section></aside>';
+  function progressMeter(run,p){
+    if(!p)return '<div class="character-progression"><span class="progression-label">Experience · '+number(run.xp)+' XP</span></div>';
+    const level=number(p.level,run.level),xp=number(p.xp,run.xp),cap=number(p.cap,level),atCap=p.nextLevelXP==null||level>=cap,start=number(p.levelStartXP),threshold=number(p.nextLevelXP,start+1),needed=Math.max(1,threshold-start),earned=clamp(xp-start,0,needed),progress=atCap?100:Math.round(earned/needed*100),next=p.nextMilestone;
+    const target=atCap?'Max level reached':'Level '+(level+1)+' · '+Math.max(0,threshold-xp)+' XP remaining';
+    return '<div class="character-progression"><div class="progression-heading"><strong>'+esc(target)+'</strong><small>'+number(xp)+' XP '+tooltip('Experience',tips.xp)+'</small></div><div class="xp-track" role="progressbar" aria-label="Experience toward next level" aria-valuemin="0" aria-valuemax="'+(atCap?100:needed)+'" aria-valuenow="'+(atCap?100:earned)+'" aria-valuetext="'+esc(target)+'"><div class="xp-fill" style="width:'+progress+'%"></div></div>'+(next?'<div class="next-milestone"><span>LV '+number(next.level)+'</span><div><strong><span>Next: </span>'+esc(next.name)+'</strong><small>'+esc(next.description||next.desc||'')+'</small></div></div>':'')+'</div>';
+  }
+  function milestoneRows(features){
+    return (features||[]).map(f=>'<div class="milestone-row '+(f.unlocked?'milestone-unlocked':'milestone-locked')+'"><span class="milestone-level">'+(f.unlocked?'✓':'LV')+' '+number(f.level)+'</span><div><strong>'+esc(f.name)+'</strong><small>'+esc(f.description||f.desc||'')+'</small></div></div>').join('');
+  }
+  function progressionPanel(run,p){
+    if(!p||!(p.features?.length||p.feats?.length))return '';
+    const feats=p.feats||[],features=p.features||[],unlocked=features.filter(f=>f.unlocked).length;
+    return '<section class="panel detail-panel progression-panel"><div class="panel-title"><h3>'+esc(run.class)+' progression</h3></div>'+
+    (features.length?'<details class="milestone-details"><summary>Upcoming class milestones <span>'+unlocked+'/'+features.length+' learned</span></summary><div class="milestone-list">'+(unlocked===features.length?'<p class="small muted">All class milestones unlocked.</p>':milestoneRows(features.filter(f=>!f.unlocked)))+'</div></details>':'')+
+    (features.some(f=>f.unlocked)?'<div class="active-features"><span>ACTIVE CLASS FEATURES</span>'+features.filter(f=>f.unlocked).map(f=>'<div><strong>'+esc(f.name)+'</strong><small>'+esc(f.description||f.desc||'')+'</small></div>').join('')+'</div>':'')+
+    '<div class="owned-feats"><div class="panel-title"><h4>Feats</h4><span class="tiny">'+feats.length+'</span></div>'+(feats.length?feats.map(f=>'<div class="owned-feat">'+icon('experience')+'<div><strong>'+esc(f.name)+'</strong><small>'+esc(f.desc||f.description||'')+'</small></div><span class="feat-level">LV '+number(f.level)+'</span></div>').join(''):'<p class="small muted">Choose a feat at levels 4, 8, 12 and 16.</p>')+'</div></section>';
+  }
+  function adventurer(run,items={},perks=[],raceTrait,progression){
+    return '<aside class="character-column"><section class="panel character-card"><div class="character-top">'+portraitButton(run.race,run.class,run.name||'Adventurer')+'<div><h2>'+esc(run.name||'Adventurer')+'</h2><p>'+esc(run.race)+' · '+esc(run.class)+'</p></div><span class="level-pill">LV '+number(run.level,3)+'</span></div>'+progressMeter(run,progression)+raceTraitCard(raceTrait||C.races?.[run.race]?.trait)+'<div class="resource-meters">'+meter('Health','hp',run.hp,run.maxHP,'health')+meter('Resolve','resolve',run.resolve,run.maxResolve,'resolve')+meter('Corruption','corruption',run.corruption,100,'corruption')+(run.uses!==undefined?meter('Class ability','uses',run.uses,run.maxUses||2,'ability'):'')+'</div><div class="resource-grid">'+resourceItem(items.gold||cleanItem('gold',C.items?.gold||{name:'Gold',art:'art/items/gold.webp',desc:tips.gold},'gold'),run.gold,'Gold')+resourceItem(items.draught||cleanItem('draught',C.items?.draught||{name:'Healing draught',art:'art/items/draught.webp',desc:tips.potions},'draught'),run.potions,'Draughts')+'<div class="resource-icon">'+icon('shield')+'<span><strong>'+number(run.ac)+'</strong><small>AC '+tooltip('Armor class',tips.ac)+'</small></span></div></div></section><section class="panel detail-panel"><h3>Ability scores</h3><div class="game-stats">'+statKeys.map((k,i)=>'<div title="'+esc(statLabels[i])+'"><span>'+esc(k)+'</span><strong>'+esc(run.stats?.[i]??'—')+'</strong><small>'+signed(bonus(run.stats?.[i]??10))+'</small></div>').join('')+'</div></section>'+progressionPanel(run,progression)+'<section class="panel detail-panel"><h3>Equipment</h3>'+gearList(run,items)+'</section>'+ownedPerks(perks)+'<section class="panel detail-panel"><h3>Companions & summons</h3>'+(run.pet?partyCard(run.pet,'pet',run,items.pet):'')+((run.companions||[]).map(id=>partyCard(id,'companion',run,items.companions?.find(x=>x.id===id))).join(''))+(run.combat?.summon?partyCard('summon','summon',run,items.summon):'')+(!run.pet&&!(run.companions||[]).length&&!run.combat?.summon?'<p class="small muted">Meet allies and tame a pet through the Spire’s events.</p>':'')+'</section></aside>';
   }
   function floorTrack(run){
     const path=run.path||[],floor=number(run.floor),next=floor+(run.phase==='route'?1:0);
@@ -201,7 +323,7 @@
   }
   function runHeader(view){const run=view.run||{},floor=clamp(number(run.floor)+(run.phase==='route'?1:0),1,maxFloorOf(run)),act=campaignAct(run,floor),actIndex=actsFor(run).findIndex(a=>a.start===act.start)+1;return '<header class="site-header game-header"><div class="header-inner">'+brand()+'<div class="run-head-floor"><div><strong>FLOOR '+Math.max(0,number(run.floor))+'</strong><span>/ '+maxFloorOf(run)+'</span></div><small class="run-act">'+(view.campaign?.act?'ACT '+esc(view.campaign.act):'ACT '+actIndex)+(run.difficulty==='ascendant'?' · ASCENDANT':'')+'</small></div><nav class="header-actions" aria-label="Game controls">'+(view.devMode?'<span class="dev-badge">SANDBOX</span>':'')+settings()+btn('atlas','Atlas','utility')+btn('dev','Dev tools','utility')+btn('save','Save','utility')+btn('title','Menu','utility')+'</nav></div></header>';}
   function pathPanel(run,meta,items={}){const path=(run.path||[]).slice().reverse();return '<aside class="expedition-column"><section class="panel detail-panel path-panel"><div class="panel-title"><h3>Your ascent</h3><span class="tiny">'+number(run.floor)+'/'+maxFloorOf(run)+'</span></div>'+floorTrack(run)+btn('atlas','Open expedition atlas','utility atlas-open')+'<div class="path-history">'+(path.length?path.slice(0,8).map(item=>'<div class="path-item"><i class="'+esc(item.kind||'')+'"></i><span><small>Floor '+number(item.floor)+'</small><strong>'+esc(item.label||item.kind)+'</strong></span></div>').join(''):'<p class="muted small">Your first steps are still ahead.</p>')+(path.length>8?'<p class="tiny muted">Full route in the atlas</p>':'')+'</div></section><section class="panel detail-panel"><div class="panel-title"><h3>Relics</h3><span class="tiny">'+(run.relics||[]).length+'</span></div><div class="owned-relic-list">'+((run.relics||[]).length?(run.relics||[]).map(id=>relicRow(id,items.relics?.find(item=>item.id===id))).join(''):'<p class="muted small">Find relics in treasure rooms, trials and elite encounters.</p>')+'</div></section><section class="panel detail-panel"><h3>Expedition log</h3><div class="log-list">'+((run.log||[]).length?(run.log||[]).slice(0,20).map((line,i)=>'<div class="log-line '+(!i?'latest':'')+'">'+esc(typeof line==='string'?line:line.text||line.message||'')+'</div>').join(''):'<p class="muted small">Your story begins here.</p>')+'</div></section></aside>';}
-  function normalTitle(phase){return ({route:'Choose a passage',combat:'Battle',event:'Encounter',rest:'Sanctuary',merchant:'Merchant',treasure:'Treasure',reward:'Rewards',levelup:'Choose your perk',victory:'Victory',defeat:'Defeat'})[phase]||'Expedition';}
+  function normalTitle(phase){return ({route:'Choose a passage',combat:'Battle',event:'Encounter',rest:'Sanctuary',merchant:'Merchant',treasure:'Treasure',reward:'Rewards',levelup:'Level up',victory:'Victory',defeat:'Defeat'})[phase]||'Expedition';}
   function toneClass(tone){return ['success','failure','critical','victory','choice'].includes(tone)?tone:'choice';}
   function changesHTML(changes){return (changes||[]).length?'<div class="change-list">'+changes.map(ch=>'<span class="change-chip '+(ch.tone==='gain'?'gain':ch.tone==='loss'?'loss':esc(ch.tone||''))+'"><strong>'+esc(ch.value)+'</strong> '+esc(ch.label)+'</span>').join('')+'</div>':'';}
   function mathHTML(result,enemy=false){
@@ -247,8 +369,8 @@
     return btn('act:'+o.id,(src?'<div class="door-art">'+art(src,door?.label||room.label||'Room','')+'</div>':'')+'<div class="door-content"><span class="door-tag '+esc(kind)+'">'+esc(room.label||o.tag||kind||'Passage')+'</span><strong>'+esc(o.label)+'</strong><p>'+esc(o.description||door?.desc||room.desc||'')+'</p>'+threat+'<div class="route-hints"><div class="route-risk"><span>Risk</span><strong>'+esc(risk)+'</strong></div><div class="route-reward"><span>Opportunity</span><strong>'+esc(reward)+'</strong></div></div></div>','door-card '+esc(kind),o.disabled?'disabled':'');
   }
   function perkCard(o){
-    const p=o.perk||{},id=p.id||o.id.replace(/^perk-/,'');
-    return btn('act:'+o.id,'<span class="perk-choice-icon perk-'+esc(id)+'">'+icon(perkIcons[id]||'experience')+'</span><span class="perk-choice-copy"><strong>'+esc(p.name||o.label)+'</strong><small>'+esc(p.desc||o.description||'')+'</small>'+(p.maxRank?'<span class="perk-choice-rank">Rank '+number(p.rank)+' / '+number(p.maxRank)+' · '+(o.disabled?'MAX RANK':'Add one rank')+'</span>':'')+'</span><span class="choice-arrow" aria-hidden="true">›</span>','action-button perk-choice perk-'+esc(id),o.disabled?'disabled':'');
+    const feat=!!o.feat,p=o.feat||o.perk||{},id=p.id||o.id.replace(/^(perk|feat)-/,'');
+    return btn('act:'+o.id,'<span class="perk-choice-icon perk-'+esc(id)+'">'+icon(feat?(p.icon||featIcons[id]||'experience'):(perkIcons[id]||'experience'))+'</span><span class="perk-choice-copy"><strong>'+esc(p.name||o.label)+'</strong><small>'+esc(feat&&o.disabled?o.description||p.desc:p.desc||p.description||o.description||'')+'</small>'+(feat?'<span class="feat-choice-label">'+(o.disabled?'UNAVAILABLE':'FEAT · Permanent for this run')+'</span>':p.maxRank?'<span class="perk-choice-rank">Rank '+number(p.rank)+' / '+number(p.maxRank)+' · '+(o.disabled?'MAX RANK':'Add one rank')+'</span>':'')+'</span><span class="choice-arrow" aria-hidden="true">›</span>','action-button perk-choice '+(feat?'feat-choice ':'')+'perk-'+esc(id),o.disabled?'disabled':'');
   }
   function actionCard(o){
     if(o.item&&!o.roll&&!['potion','road-potion'].includes(o.id)){
@@ -258,14 +380,10 @@
       const cta=merchant?(o.disabled?'Unavailable':'Buy · '+price):forge?(o.disabled?'Unavailable · '+price:'Reforge · '+price):o.label===name?'Claim reward':o.label;
       return btn('act:'+o.id,'<span class="item-choice-portrait">'+itemArt(i)+itemRarity(i)+'</span><span class="item-choice-text"><strong>'+esc(name)+(i.quantity>1?' ×'+esc(i.quantity):'')+'</strong><span class="item-choice-desc">'+esc(i.desc||o.description||'')+'</span>'+itemStats(i)+itemCompare(i)+note+'<span class="item-choice-cta"><span>'+esc(cta)+'</span><span aria-hidden="true">›</span></span></span>','action-button item-choice rarity-'+rarityClass(i.rarity),(o.disabled?'disabled ':'')+'aria-label="'+esc(o.label+(price?' · '+price:''))+'"');}
     return btn('act:'+o.id,(o.classAction?'<span class="class-action-icon">'+(o.art?art(o.art,'','pixel-icon'):icon(engine.run?.class==='Fighter'||engine.run?.class==='Rogue'||engine.run?.class==='Barbarian'?'weapon':'lantern'))+'</span>':'')+'<span class="action-text"><strong>'+esc(o.label)+'</strong>'+(o.description?'<small>'+esc(o.description)+'</small>':'')+(o.cost?'<span class="action-cost">'+[o.cost.uses?o.cost.uses+' ability use'+(o.cost.uses!==1?'s':''):'',o.cost.resolve?o.cost.resolve+' Resolve':'',o.cost.resource?((typeof o.cost.resource==='object'?((o.cost.resource.amount||o.cost.resource.value||'')+' '+(o.cost.resource.name||'class resource')):o.cost.resource+' '+(liveView?.classCombat?.resource?.name||'class resource'))):'',o.id==='technique'?'Once per encounter':''].filter(Boolean).map(esc).join(' · ')+'</span>':'')+'</span>'+(o.tag?'<span class="action-tag '+(o.roll?'rolled':'')+'">'+esc(o.tag)+'</span>':'')+'<span class="choice-arrow" aria-hidden="true">›</span>','action-button '+(o.roll?'has-roll ':'')+(o.classAction?'class-action class-action-'+esc(o.id)+(o.raceAction?' race-action':''):''),o.disabled?'disabled':'');}
-  function lastEnemyResponse(e){if(!e)return '';const details=e.tone==='dread'?[e.resolveLoss?'−'+e.resolveLoss+' Resolve':'',e.corruptionGain?'+'+e.corruptionGain+' Corruption':'',e.damage?'−'+e.damage+' HP':''].filter(Boolean).join(' · ')||'No loss':(e.damage?'−'+e.damage+' HP':'0 HP')+(e.target?' · '+e.target:'');return '<div class="last-enemy-response enemy-tone-'+enemyTone(e.tone)+'" title="'+esc(e.story||'')+'"><span>Last response:</span><strong>'+esc(e.title||'Enemy action')+'</strong><span>'+esc(details)+'</span></div>'}
-  function intentHTML(combat,profile,result){
-    const intent=profile||combat.intentProfile||{},key=String(intent.key||combat.intent||'').toLowerCase();
-    const dread=key.includes('dread'),heavy=key.includes('heavy'),feint=key.includes('feint'),kind=dread?'dread':heavy?'heavy':feint?'feint':'strike',label=intent.title||intent.label||'Enemy prepares to act';
-    const legacy=typeof combat.intent==='string'?combat.intent:combat.intent?.desc||'';
-    const fact=(label,value)=>'<div><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>';
-    const facts=dread?[intent.resolveDrain!=null?fact('Resolve','−'+intent.resolveDrain):'',intent.corruptionGain!=null?fact('Corruption','+'+intent.corruptionGain):'',intent.exhaustedDamage?fact('At 0 Resolve',intent.exhaustedDamage+' HP'):'' ]:[Number.isFinite(intent.attack)?fact('To hit','d20 '+signed(intent.attack)): '',intent.damageMin!=null&&intent.damageMax!=null?fact('Damage',intent.damageMin+'–'+intent.damageMax+' HP'):'',intent.criticalMax!=null?fact('Crit max',intent.criticalMax+' HP'):''];
-    return '<section class="enemy-intent intent-'+kind+'" aria-label="Next enemy action"><div class="intent-top"><span class="intent-token" aria-hidden="true">'+(dread?'◈':heavy?'‼':feint?'◇':'⚔')+'</span><div class="intent-name"><span>ENEMY INTENT · NEXT TURN</span><strong>'+esc(label)+'</strong></div>'+(intent.enraged?'<span class="enrage-tag">ENRAGED</span>':'')+'</div><p class="intent-summary">'+esc(intent.summary||intent.detail||legacy||'The enemy is preparing to act.')+'</p>'+(facts.some(Boolean)?'<div class="intent-facts">'+facts.filter(Boolean).join('')+'</div>':'')+(intent.detail&&intent.detail!==intent.summary?'<p class="intent-detail">'+esc(intent.detail)+'</p>':'')+(intent.targetText?'<div class="intent-target"><span>Target</span>'+esc(intent.targetText)+'</div>':'')+(intent.guardText?'<div class="intent-guard"><span aria-hidden="true">▣</span><strong>Guard:</strong> '+esc(intent.guardText)+'</div>':'')+lastEnemyResponse(result?.enemyAction)+'</section>';
+  function intentHTML(combat,profile){
+    const intent=profile||combat?.intentProfile||{},key=String(intent.key||combat?.intent||'').toLowerCase();
+    const dread=key.includes('dread'),heavy=key.includes('heavy'),feint=key.includes('feint'),kind=dread?'dread':heavy?'heavy':feint?'feint':'strike',label=intent.title||intent.label||'Preparing an action';
+    return '<section class="enemy-intent intent-'+kind+'" aria-label="Next enemy action"><div class="intent-top"><span class="intent-token" aria-hidden="true">'+(dread?'◈':heavy?'‼':feint?'◇':'⚔')+'</span><div class="intent-name"><span>NEXT ENEMY ACTION</span><strong>'+esc(label)+'</strong></div></div></section>';
   }
   function classResourcePanel(view){
     const c=view?.classCombat;if(!c)return '';
@@ -281,7 +399,6 @@
   function sceneArtwork(view){const floor=floorNumber(view),phase=view.phase||view.run?.phase,spec=floorSpec(view.run,floor),name=spec.name,floorSrc=spec.art,secondary=phase!=='route'&&phase!=='levelup'&&view.art&&view.art!==floorSrc;
     return '<div class="scene-art-board '+(secondary?'paired':'solo')+'">'+artworkFrame(floorSrc,name,'floor-art',floor<=5?'art/crypts.webp':'art/forge.webp')+(secondary?artworkFrame(view.art,view.title||normalTitle(phase),'encounter-art','art/mystery.webp'):'')+'</div>';
   }
-  function combatReminder(profile){if(!profile)return '';const dread=profile.key==='dread',damage=dread?'−'+profile.resolveDrain+' Resolve • +'+profile.corruptionGain+' Corruption':'d20 '+signed(profile.attack)+' • '+profile.damageMin+'–'+profile.damageMax+' HP';return '<div class="combat-plan-reminder intent-'+esc(profile.key||'strike')+'"><div><span>NEXT: </span><strong>'+esc(profile.title)+'</strong><small>'+esc(damage)+'</small></div>'+btn('jump-intent','Intent details','utility')+'</div>'; }
   function summaryPanel(view){
     const r=view.run||{},stats=view.summary||{},won=view.phase==='victory',max=maxFloorOf(r);
     const newUnlocks=Array.isArray(stats.newUnlocks)?stats.newUnlocks.filter(id=>typeof id==='string'&&C.relics?.[id]):[];
@@ -290,17 +407,22 @@
     if(bosses.length)facts.splice(3,0,['Guardians defeated',bosses.length]);
     return '<section class="expedition-summary '+(won?'won':'lost')+'" aria-label="Expedition summary"><div class="expedition-seal"><span class="summary-portrait">'+playerPortrait(r.race,r.class,r.name||'Adventurer')+'<span class="summary-outcome-symbol" aria-hidden="true">'+(won?'◆':'◇')+'</span></span><div><p>'+difficultyName(r.difficulty)+' · '+(max===10?'Legacy expedition':'Full ascent')+'</p><h2>'+esc(won?'The Spire bows':'Your story rests here')+'</h2></div></div><div class="result-stat-grid">'+facts.map(([name,value])=>'<div><strong>'+esc(value)+'</strong><span>'+esc(name)+'</span></div>').join('')+'</div>'+(bosses.length?'<section class="defeated-guardians"><h3>Guardians overcome</h3><div>'+bosses.map(n=>'<span>✓ '+esc(n)+'</span>').join('')+'</div></section>':'')+(newUnlocks.length?'<section class="new-legacy"><h3>New starting relics unlocked</h3>'+newUnlocks.map(id=>relicRow(id,null)).join('')+'</section>':'')+(won&&max===CAMPAIGN_MAX?(r.difficulty==='ascendant'?'<div class="ascendant-unlock"><strong>ASCENDANT CONQUEROR</strong><span>Your victory is recorded in the Chronicle.</span></div>':view.meta?.ascendantUnlocked?'<div class="ascendant-unlock"><strong>ASCENDANT DIFFICULTY AVAILABLE</strong><span>Start a harder expedition whenever you are ready.</span></div>':''):'')+'</section>';
   }
+  function levelUpBanner(view){
+    const run=view.run||{},p=view.progression||{},pending=p.pending||{},feat=pending.kind==='feat'||view.options?.some(o=>o.feat),level=number(pending.level,run.level),benefits=p.levelBenefits||[];
+    const headline=feat?'Choose your feat':'Choose your specialization',queuedFeats=Array.isArray(run.pendingFeats)?run.pendingFeats.length:0,instruction=feat?'Choose one feat to shape your build for the rest of this expedition.':'Select one specialization to gain its listed benefit for the rest of this expedition.'+(queuedFeats?' A milestone feat choice follows.':'');
+    return '<section class="level-up-banner '+(feat?'feat-level-banner':'')+'"><span class="level-up-emblem">'+icon('experience')+'</span><div><p>LEVEL '+level+' · '+(feat?'FEAT MILESTONE':'LEVEL REWARD')+'</p><h2>'+headline+'</h2><span>'+instruction+'</span>'+(number(run.pendingPerks,0)>1?'<span class="pending-level-count">'+number(run.pendingPerks)+' specialization choices still pending</span>':'')+'</div></section>'+(benefits.length?'<section class="level-gains"><h3>Gained at level '+number(p.level,run.level)+'</h3><ul>'+benefits.map(b=>'<li><span aria-hidden="true">✓</span>'+esc(typeof b==='string'?b:b.description||b.desc||b.name||'')+'</li>').join('')+'</ul></section>':'');
+  }
   function center(view){
-    const run=view.run||{},phase=view.phase||run.phase,options=view.options||[],terminal=['victory','defeat'].includes(phase),levelUp=phase==='levelup',floor=floorNumber(view),spec=floorSpec(run,floor),act=campaignAct(run,floor),title=view.title||normalTitle(phase);
+    const run=view.run||{},phase=view.phase||run.phase,options=view.options||[],terminal=['victory','defeat'].includes(phase),levelUp=phase==='levelup',floor=floorNumber(view),spec=floorSpec(run,floor),act=campaignAct(run,floor),title=levelUp?'Level up':view.title||normalTitle(phase);
     const heading='<header class="scene-heading"><div class="scene-overline"><span class="scene-depth">FLOOR '+floor+' / '+maxFloorOf(run)+'</span>'+esc(spec.name)+'<span class="scene-act">'+esc(act.name)+'</span></div><div class="scene-title-row"><h1>'+esc(title)+'</h1>'+(options.length?btn('jump-actions','Actions','utility action-jump','aria-controls="room-actions"'):'')+'</div></header>';
-    const actions=phase==='route'?'<div class="room-caption"><h2>Choose your next chamber</h2></div><div class="door-grid" id="room-actions" tabindex="-1">'+options.map((o,i)=>doorCard(o,i,run.doors)).join('')+'</div>':options.length?'<div class="action-list '+(levelUp?'perk-choice-list':options.some(o=>o.item&&!o.roll&&!['potion','road-potion'].includes(o.id))?'has-item-choices':'')+'" id="room-actions" tabindex="-1" aria-label="'+(levelUp?'Choose a level up perk':'Available actions')+'">'+options.map(levelUp?perkCard:actionCard).join('')+'</div>':'';
+    const actions=phase==='route'?'<div class="room-caption"><h2>Choose your next chamber</h2></div><div class="door-grid" id="room-actions" tabindex="-1">'+options.map((o,i)=>doorCard(o,i,run.doors)).join('')+'</div>':options.length?'<div class="action-list '+(levelUp?'perk-choice-list':options.some(o=>o.item&&!o.roll&&!['potion','road-potion'].includes(o.id))?'has-item-choices':'')+'" id="room-actions" tabindex="-1" aria-label="'+(levelUp?(view.progression?.pending?.kind==='feat'?'Choose a feat':'Choose a specialization'):'Available actions')+'">'+options.map(levelUp?perkCard:actionCard).join('')+'</div>':'';
     const npc=phase==='event'?C.events?.find(e=>e.id===run.eventId)?.npc:null;
     const sceneStory=(npc?'<div class="npc-introduction">'+icon('lantern')+'<div><span>ENCOUNTER</span><strong>'+esc(npc.name)+'</strong><small>'+esc(npc.role||'Denizen of the Spire')+'</small></div></div>':'')+'<p class="scene-story">'+esc(view.story||'')+'</p>';
     const lore=phase==='route'&&spec.desc?'<p class="floor-lore">'+esc(spec.desc)+'</p>':'';
-    const content=phase==='combat'?battleInfo(run)+combatReminder(view.intent)+classResourcePanel(view)+actions+outcomePanel(view.result)+'<p class="scene-story combat-story">'+esc(view.story||'')+'</p>':levelUp?'<section class="level-up-banner"><span class="level-up-emblem">'+icon('experience')+'</span><div><p>LEVEL '+number(run.level)+'</p><h2>Shape your build</h2><span>Choose '+(number(run.pendingPerks,1)>1?number(run.pendingPerks)+' perks, one at a time':'a perk')+' to strengthen this expedition.</span></div></section>'+sceneStory+actions+outcomePanel(view.result):terminal?summaryPanel(view)+sceneStory+outcomePanel(view.result):outcomePanel(view.result)+lore+sceneStory+actions;
-    return '<article class="main-column"><section class="scene-panel panel '+esc(phase)+'">'+heading+(phase==='combat'?'<div class="intent-area">'+intentHTML(run.combat,view.intent,view.result)+'</div>':'')+(!levelUp?sceneArtwork(view):'')+'<div class="scene-content">'+content+(terminal?'<div class="end-choices">'+btn('new','Begin another expedition','primary')+btn('chronicle','Review your legacy','secondary')+btn('title','Main menu','text-button')+'</div>':'')+'</div></section></article>';
+    const content=phase==='combat'?battleInfo(run)+intentHTML(run.combat,view.intent)+classResourcePanel(view)+actions+outcomePanel(view.result)+'<p class="scene-story combat-story">'+esc(view.story||'')+'</p>':levelUp?levelUpBanner(view)+actions+outcomePanel(view.result):terminal?summaryPanel(view)+sceneStory+outcomePanel(view.result):outcomePanel(view.result)+lore+sceneStory+actions;
+    return '<article class="main-column"><section class="scene-panel panel '+esc(phase)+'">'+heading+(!levelUp?sceneArtwork(view):'')+'<div class="scene-content">'+content+(terminal?'<div class="end-choices">'+btn('new','Begin another expedition','primary')+btn('chronicle','Review your legacy','secondary')+btn('title','Main menu','text-button')+'</div>':'')+'</div></section></article>';
   }
-  function gameScreen(){liveView=engine.getView();const view=liveView,run=view.run;if(!run){screen='title';return titleScreen();}return runHeader(view)+(view.devMode?'<div class="sandbox-banner"><b>Developer sandbox</b><span>Temporary state — your real expedition and unlocks are protected.</span>'+btn('exitdev','Exit sandbox','text-button')+'</div>':'')+'<main class="game-layout">'+adventurer(run,view.items,view.perks,view.raceTrait)+center(view)+pathPanel(run,view.meta,view.items)+'</main>';}
+  function gameScreen(){liveView=engine.getView();const view=liveView,run=view.run;if(!run){screen='title';return titleScreen();}return runHeader(view)+(view.devMode?'<div class="sandbox-banner"><b>Developer sandbox</b><span>Temporary state — your real expedition and unlocks are protected.</span>'+btn('exitdev','Exit sandbox','text-button')+'</div>':'')+'<main class="game-layout">'+adventurer(run,view.items,view.perks,view.raceTrait,view.progression)+center(view)+pathPanel(run,view.meta,view.items)+'</main>';}
   function chronicleScreen(){const meta=engine.meta||{},ids=eligibleRelics();return standardHeader(btn('title','Main menu','utility'))+'<main class="chronicle-layout"><div class="chronicle-header"><p class="kicker">YOUR LEGACY</p><h1>Chronicle</h1><p>Recorded expeditions, persistent essence, and relics available at the start of each climb.</p></div><section class="panel chronicle-panel">'+metaStats(meta)+'</section><section class="panel chronicle-panel challenge-record"><div><p class="kicker">ASCENDANT CHALLENGE</p><h2>'+ (meta.ascendantUnlocked?'The summit is yours':'A greater trial awaits')+'</h2><p class="muted">'+(meta.ascendantUnlocked?'Ascendant difficulty is available during character creation.':'Conquer a full campaign on Standard to unlock a harder climb.')+'</p></div><div class="challenge-record-stats"><div><strong>'+number(meta.campaignWins)+'</strong><span>Full campaign wins</span></div><div><strong>'+number(meta.ascendantWins)+'</strong><span>Ascendant wins</span></div></div></section><section class="panel chronicle-panel"><div class="panel-title"><div><h2>Starting relic collection</h2><p class="muted">Starter and milestone unlocks. Discover other relics within the Spire itself.</p></div><span class="tiny">'+ids.length+' unlocked</span></div><div class="chronicle-relics">'+entries(C.relics).filter(([id,r])=>r.starter||r.unlockFloor||ids.includes(id)).map(([id,r])=>'<div class="chronicle-relic '+(ids.includes(id)?'':'locked')+'">'+itemArt(cleanItem(id,r))+'<strong>'+esc(r.name)+'</strong><span class="rarity '+rarityClass(r.rarity)+'">'+(ids.includes(id)?esc(r.rarity):'Locked'+(r.unlockFloor?' · Floor '+r.unlockFloor:''))+'</span><p>'+esc(r.desc)+'</p></div>').join('')+'</div></section>'+btn('new','Start a new expedition','primary')+'</main>';}
 
   // The atlas is a read-only reference and never advances an expedition.
@@ -339,8 +461,8 @@
       title='Developer tools';
       if(!engine.devMode){content='<p>Enter a temporary testing sandbox. Jump to any floor, spawn a specific room, edit resources, force d20 rolls, or grant relics. None of these changes writes to your real save or unlocks.</p>';footer=btn('lab','Animation lab','secondary')+btn('close','Cancel','secondary')+btn('enterdev','Enter sandbox','primary');}
       else {
-        const run=engine.run||{},roomList=['route',...Object.keys(C.roomTypes||{}),'reward','levelup'];
-        content='<p class="muted">You are editing an isolated developer expedition.</p><div class="dev-grid"><section><h3>Jump to a chamber</h3><div class="form-row"><label class="field">Floor<input id="dev-floor" type="number" min="1" max="'+maxFloorOf(run)+'" value="'+clamp(number(run.floor,1)||1,1,maxFloorOf(run))+'"></label><label class="field">Room type<select id="dev-kind">'+roomList.map(k=>option(k,C.roomTypes?.[k]?.label||k,k==='route')).join('')+'</select></label></div>'+btn('dev-jump','Jump to room','secondary')+'</section><section><h3>Force next player roll</h3><label class="field">D20 result<select id="dev-roll">'+option('normal','Normal random rolls',true)+option('pass','Guaranteed success')+option('fail','Guaranteed failure')+Array.from({length:20},(_,i)=>option(i+1,'Natural '+(i+1))).join('')+'</select></label>'+btn('dev-force','Apply next roll','secondary')+'</section><section class="wide"><h3>Resources</h3><div class="dev-resources">'+[['hp','Health'],['resolve','Resolve'],['gold','Gold'],['potions','Draughts'],['corruption','Corruption']].map(([id,label])=>'<label class="field">'+label+'<input id="dev-'+id+'" type="number" value="'+number(run[id])+'" min="0"></label>').join('')+'</div><div class="dev-buttons">'+btn('dev-apply','Apply values','secondary')+btn('dev-refill','Restore resources','secondary')+'</div></section><section class="wide"><h3>Relic testing</h3><div class="form-row"><select id="dev-relic" aria-label="Relic to grant">'+entries(C.relics).filter(([_,r])=>!(r.classOnly||r.class)||(r.classOnly||r.class)===run.class).map(([id,r])=>option(id,r.name+(r.classOnly?' ('+r.classOnly+')':''))).join('')+'</select>'+btn('dev-relic','Grant relic','secondary')+'</div></section></div>';
+        const run=engine.run||{},roomList=['route',...Object.keys(C.roomTypes||{}),'reward','levelup','feat'];
+        content='<p class="muted">You are editing an isolated developer expedition.</p><div class="dev-grid"><section><h3>Jump to a chamber</h3><div class="form-row"><label class="field">Floor<input id="dev-floor" type="number" min="1" max="'+maxFloorOf(run)+'" value="'+clamp(number(run.floor,1)||1,1,maxFloorOf(run))+'"></label><label class="field">Room type<select id="dev-kind">'+roomList.map(k=>option(k,C.roomTypes?.[k]?.label||({levelup:'Specialization choice',feat:'Feat choice'}[k])||k,k==='route')).join('')+'</select></label></div>'+btn('dev-jump','Jump to room','secondary')+'</section><section><h3>Force next player roll</h3><label class="field">D20 result<select id="dev-roll">'+option('normal','Normal random rolls',true)+option('pass','Guaranteed success')+option('fail','Guaranteed failure')+Array.from({length:20},(_,i)=>option(i+1,'Natural '+(i+1))).join('')+'</select></label>'+btn('dev-force','Apply next roll','secondary')+'</section><section class="wide"><h3>Resources</h3><div class="dev-resources">'+[['hp','Health'],['resolve','Resolve'],['gold','Gold'],['potions','Draughts'],['corruption','Corruption']].map(([id,label])=>'<label class="field">'+label+'<input id="dev-'+id+'" type="number" value="'+number(run[id])+'" min="0"></label>').join('')+'</div><div class="dev-buttons">'+btn('dev-apply','Apply values','secondary')+btn('dev-refill','Restore resources','secondary')+'</div></section><section class="wide"><h3>Relic testing</h3><div class="form-row"><select id="dev-relic" aria-label="Relic to grant">'+entries(C.relics).filter(([_,r])=>!(r.classOnly||r.class)||(r.classOnly||r.class)===run.class).map(([id,r])=>option(id,r.name+(r.classOnly?' ('+r.classOnly+')':''))).join('')+'</select>'+btn('dev-relic','Grant relic','secondary')+'</div></section></div>';
         footer=btn('lab','Animation lab','secondary')+btn('exitdev','Exit sandbox','danger')+btn('close','Return to test','primary');}
     }
     return '<div class="modal-overlay '+(dialog==='art'?'art-viewer-overlay':'')+'" data-dismiss="1"><section class="modal '+(dialog==='art'?'art-viewer-modal':'')+'" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header><h2 id="modal-title">'+esc(title)+'</h2>'+btn('close','×','modal-close','aria-label="Close dialog"')+'</header><div class="modal-content">'+content+'</div><footer>'+footer+'</footer></section></div>';
@@ -457,10 +579,10 @@
   function showFeedback(result,wasCombat,onDone,context={}){
     if(!result){onDone();return}
     const player=playerResult(result),rolled=x=>x?.roll!==undefined&&x?.roll!==null,playerSound=player.tone==='failure'||player.tone==='miss'?'failure':actionCue(player.sfx||context.sfx,player.tone==='choice'?'select':'success');
-    const acquired=Array.isArray(result.acquired)?result.acquired:[],training=result.title==='SPECIALIZATION LEARNED';
+    const acquired=Array.isArray(result.acquired)?result.acquired:[],training=['SPECIALIZATION LEARNED','FEAT LEARNED'].includes(result.title);
     if(!context.lab&&context.phase!=='event'&&!wasCombat&&!rolled(player)&&!acquired.length&&!training&&!player.changes?.some(c=>c.label==='HP')){sfx(playerSound);onDone();return}
     // A no-roll purchase gets one reward reveal, rather than two near-identical popups.
-    let stages=(wasCombat||rolled(player)||context.lab||context.phase==='event'||player.changes?.some(c=>c.label==='HP'))?[{type:'player',data:player,sound:playerSound}]:[];
+    let stages=(!training&&(wasCombat||rolled(player)||context.lab||context.phase==='event'||player.changes?.some(c=>c.label==='HP')))?[{type:'player',data:player,sound:playerSound}]:[];
     if(result.alliedActions?.length)for(const data of result.alliedActions)stages.push({type:'ally',data,sound:data.tone==='miss'?'enemyMiss':actionCue(data.sfx,'success')});
     if(result.enemyAction){const data=result.enemyAction;stages.push({type:'enemy',data,sound:(data.tone==='miss'||(data.tone==='guard'&&number(data.damage)===0))?'enemyMiss':data.tone==='dread'?'enemyDread':actionCue(data.sfx,'enemyHit')});}
     if(wasCombat&&result.tone==='victory')stages.push({type:'resolution',data:{...result,roll:null,changes:result.changes},sound:'success'});
@@ -483,7 +605,7 @@
       // No outcome-dependent classes, text, sequence length or button label during the roll.
       card.className='feedback-card pending';overlay.className='feedback-overlay turn-feedback pending';
       stageTitle.textContent=isEnemy?'ENEMY TURN':isAllies?'ALLY TURN':stage.type==='resolution'?'ENCOUNTER COMPLETE':isLoot?'REWARD':isTraining?'LEVEL UP':stage.type==='selection'?'CHOICE CONFIRMED':wasCombat?'YOUR TURN':isRolled?'D20 CHECK':'ACTION';
-      stageCount.textContent='';heading.textContent=isRolled?(isEnemy?'Enemy is rolling…':isAllies?'Ally is rolling…':'Rolling…'):(isLoot?'Claiming your reward…':isTraining?'Learning your specialization…':isAllies?'Allies are acting…':'Resolving action…');
+      stageCount.textContent='';heading.textContent=isRolled?(isEnemy?'Enemy is rolling…':isAllies?'Ally is rolling…':'Rolling…'):(isLoot?'Claiming your reward…':isTraining?(d.title==='FEAT LEARNED'?'Learning your feat…':'Learning your specialization…'):isAllies?'Allies are acting…':'Resolving action…');
       detail.innerHTML='';nextBtn.disabled=true;nextBtn.textContent='Continue';
       visual.innerHTML=isRolled?'<div class="die-visual '+(motion?'':'rolling')+'"><span id="die-value">14</span></div>':'<div class="feedback-emblem neutral-emblem" aria-hidden="true">·</div>';
       const die=$('#die-value',overlay);let i=0,seq=[14,6,19,3,12,17,2,9,16,4];if(isRolled&&!motion){sfx('roll');ticker=setInterval(()=>{if(die)die.textContent=seq[i++%seq.length]},Math.max(24,58/speed));}
@@ -514,7 +636,7 @@
     overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();finish()}else if(e.key==='Tab'){const enabled=[nextBtn,skipBtn].filter(b=>!b.disabled);if(e.shiftKey&&document.activeElement===enabled[0]){e.preventDefault();enabled.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===enabled.at(-1)){e.preventDefault();enabled[0].focus()}}});
     skipBtn.focus({preventScroll:true});showStage();
   }
-  function focusActions(){const panel=$('#room-actions');if(!panel)return;panel.focus({preventScroll:true});const intent=$('.combat-plan-reminder')||$('.enemy-intent');if(intent){const top=intent.getBoundingClientRect().top;if(top<90||panel.getBoundingClientRect().bottom>window.innerHeight)intent.scrollIntoView({block:'start',behavior:'instant'});}else{const rect=panel.getBoundingClientRect();if(rect.top<80||rect.bottom>window.innerHeight)panel.scrollIntoView({block:'nearest',behavior:'instant'});}}
+  function focusActions(){const panel=$('#room-actions');if(!panel)return;panel.focus({preventScroll:true});const intent=$('.enemy-intent');if(intent){const top=intent.getBoundingClientRect().top;if(top<90||panel.getBoundingClientRect().bottom>window.innerHeight)intent.scrollIntoView({block:'start',behavior:'instant'});}else{const rect=panel.getBoundingClientRect();if(rect.top<80||rect.bottom>window.innerHeight)panel.scrollIntoView({block:'nearest',behavior:'instant'});}}
   function execute(id){
     if(busy||screen!=='game')return;const v=engine.getView(),priorPhase=v.phase,selected=v.options?.find(o=>String(o.id)===id);if(!selected||selected.disabled)return;
     hideItemDetails();sfx('select');busy=true;
@@ -538,7 +660,6 @@
     if(action.startsWith('act:')){execute(action.slice(4));return;}
     if(action==='view-art'){const img=trigger?.querySelector('img');if(img){artViewer={title:trigger.dataset.artTitle,src:img.currentSrc||img.src,role:trigger.dataset.artRole};dialog='art';render({preserve:true})}return;}
     if(action==='jump-actions'){focusActions();return;}
-    if(action==='jump-intent'){$('.enemy-intent')?.scrollIntoView({block:'start',behavior:'instant'});return;}
     if(action==='music'){audioPref.music=!audioPref.music;saveAudio();updateMusic();render({preserve:true});return;}
     if(action==='sfx'){audioPref.sfx=!audioPref.sfx;saveAudio();if(!audioPref.sfx)Object.values(effects).forEach(a=>a.pause());else sfx('select');render({preserve:true});return;}
     sfx('select');

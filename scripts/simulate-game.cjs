@@ -84,6 +84,10 @@ function choose(e){
  }
  if(v.phase==='reward'||v.phase==='treasure')return best(o=>itemScore(o,r)).id;
  if(v.phase==='levelup'){
+  if(v.progression?.pending?.kind==='feat'){
+   const feats=['ability','defensive-duelist','tactical-adept','tough','inspiring-leader','field-medic','mental-reserve','lucky','skill-expert'];
+   return best(o=>100-feats.indexOf(o.feat?.id)*10).id;
+  }
   const prefs=r.class==='Wizard'||r.class==='Rogue'||r.class==='Warlock'?['precision','armor','fortitude','mastery','power','focus']:['precision','mastery','armor','power','fortitude','focus'];
   return best(o=>100-prefs.indexOf(o.perk?.id)*10).id;
  }
@@ -98,12 +102,12 @@ function choose(e){
  }).id;
  return opts[0]?.id;
 }
-let wins=0,runs=0,depthTotal=0,stalls=0,failuresByFloor={};const byClass=[];
+let wins=0,runs=0,depthTotal=0,stalls=0,failuresByFloor={},summitAttempts=0,level16BeforeFinal=0,feat16BeforeFinal=0,levelAtFinal={};const byClass=[];
 for(const cls of classes){let w=0,d=0;for(let seed=1;seed<=seeds;seed++){
  const e=new E({getItem(){return null},setItem(){}});e.newRun({name:'Simulation',race:'Human',class:cls,base:scoresFor(cls),background:Object.keys(C.backgrounds)[0],seed,startingRelic:'ember-charm'});
- for(let step=0;step<1200&&!['victory','defeat'].includes(e.run.phase);step++){const id=choose(e);if(!id){stalls++;break}if(process.env.TRACE_CLASS===cls&&seed===1&&e.run.phase==='route'&&e._milestones().includes(e.run.floor+1)&&!id.includes('potion'))console.error('BOSS',cls,e.run.floor+1,{level:e.run.level,hp:e.run.hp,maxHP:e.run.maxHP,AC:e.run.ac,attack:e._attackBonus(),damage:e._dmgBonus(),potions:e.run.potions,gold:e.run.gold,relics:e.run.relics,pets:e.run.pet,companions:e.run.companions,alliedhp:[e.run.petHp,e.run.companionHp],resolve:e.run.resolve,corruption:e.run.corruption});e.act(id)}
+ for(let step=0;step<1200&&!['victory','defeat'].includes(e.run.phase);step++){const id=choose(e);if(!id){stalls++;break}if(e.run.phase==='route'&&e.run.floor===59&&id.startsWith('door-')){summitAttempts++;levelAtFinal[e.run.level]=(levelAtFinal[e.run.level]||0)+1;if(e.run.level===16)level16BeforeFinal++;if(e.run.featChoices?.some(f=>f.level===16))feat16BeforeFinal++;}if(process.env.TRACE_CLASS===cls&&seed===1&&e.run.phase==='route'&&e._milestones().includes(e.run.floor+1)&&!id.includes('potion'))console.error('BOSS',cls,e.run.floor+1,{level:e.run.level,hp:e.run.hp,maxHP:e.run.maxHP,AC:e.run.ac,attack:e._attackBonus(),damage:e._dmgBonus(),potions:e.run.potions,gold:e.run.gold,relics:e.run.relics,pets:e.run.pet,companions:e.run.companions,alliedhp:[e.run.petHp,e.run.companionHp],resolve:e.run.resolve,corruption:e.run.corruption});e.act(id)}
  if(e.run.phase==='victory')w++;else if(e.run.phase!=='defeat')stalls++;else failuresByFloor[e.run.floor]=(failuresByFloor[e.run.floor]||0)+1;
  d+=e.run.floor;
  }wins+=w;runs+=seeds;depthTotal+=d;byClass.push({class:cls,runs:seeds,wins:w,winRate:(100*w/seeds).toFixed(1)+'%',meanFloor:(d/seeds).toFixed(1)})
 }
-console.table(byClass);console.log(JSON.stringify({runs,wins,winRate:(100*wins/runs).toFixed(1)+'%',meanFloor:(depthTotal/runs).toFixed(1),stalls,failuresByFloor},null,2));process.exitCode=stalls?1:0;
+console.table(byClass);console.log(JSON.stringify({runs,wins,winRate:(100*wins/runs).toFixed(1)+'%',meanFloor:(depthTotal/runs).toFixed(1),stalls,failuresByFloor,summitAttempts,level16BeforeFinal,feat16BeforeFinal,levelAtFinal},null,2));process.exitCode=stalls?1:0;
