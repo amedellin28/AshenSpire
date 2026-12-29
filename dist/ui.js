@@ -72,8 +72,9 @@
   let labSpeed=1,labLast='',labReturn='title',atlasReturn='title',atlasTab='regions',atlasAct=0,atlasQuery='';
   const itemSpecs=new Map();let hoverItem=null,itemPopover=null,itemPinned=false;
   // Audio stays independent of the engine and begins only on a real interaction.
-  let audioPref={music:true,sfx:true,volume:.55};
+  let audioPref={music:true,sfx:true,volume:.55,sfxVolume:1};
   try{audioPref={...audioPref,...JSON.parse(localStorage.getItem(audioKey)||'{}')}}catch{}
+  audioPref.volume=clamp(number(audioPref.volume,.55),0,1);audioPref.sfxVolume=clamp(number(audioPref.sfxVolume,1),0,1);
   const effects={select:new Audio('sfx/select.mp3'),roll:new Audio('sfx/roll.mp3'),success:new Audio('sfx/success.mp3'),failure:new Audio('sfx/failure.mp3'),enemyHit:new Audio('sfx/enemy-hit.mp3'),enemyMiss:new Audio('sfx/enemy-miss.mp3'),enemyDread:new Audio('sfx/enemy-dread.mp3')};
   const attackCues=['sword','blunt','bow','dagger','fire','arcane','radiant','shadow','nature','thunder','heal','enemy'];
   for(const cue of attackCues){effects['attack-'+cue]=new Audio('sfx/attack-'+cue+'.mp3');effects['attack-'+cue].preload='none';}
@@ -106,10 +107,14 @@
   const arcaneFoes=new Set(['iron-wraith','sporeling','flame-adept','prism-sentinel','pale-thorn','mirror-harrier','ash-seraph','hollow-pilgrim','anchor-wraith','drowned-cantor','void-scrivener','eclipse-monk','null-weaver']);
   const bossTracks={'gravewarden':'boss','astral-architect':'architect','sovereign':'sovereign','salt-leviathan':'leviathan','hollow-emperor':'emperor'};
   let audioStarted=false,musicTrack='',musicIndex=0,activeDeck=-1,musicTransition=null,fadeTimer=null;
+  const victoryFiles={normal:'victory-skirmish-v9.mp3',elite:'victory-elite-v9.mp3',boss:'victory-guardian-v9.mp3',summit:'victory-summit-v9.mp3'};
+  const victoryAudio=new Audio();victoryAudio.preload='none';victoryAudio.loop=false;
+  let victoryPlaying=false,musicDuck=1,duckTimer=null,victoryToken=0;
   const musicDecks=[new Audio(),new Audio()].map(audio=>({audio,file:'',fallbackCount:0}));
   for(const deck of musicDecks){deck.audio.loop=false;deck.audio.preload='none';deck.audio.volume=0;}
   const saveAudio=()=>{try{localStorage.setItem(audioKey,JSON.stringify(audioPref))}catch{}};
-  function sfx(name){if(!audioStarted||!audioPref.sfx)return;const e=effects[name];if(!e)return;for(const a of Object.values(effects)){a.pause();try{a.currentTime=0}catch{}}e.volume=(name==='enemyHit'||name==='enemyDread') ? .76 : .62;e.play().catch(()=>{});}
+  const effectVolume=name=>(name==='enemyHit'||name==='enemyDread' ? .76 : .62)*clamp(number(audioPref.sfxVolume,1),0,1);
+  function sfx(name){if(!audioStarted||!audioPref.sfx||audioPref.sfxVolume<=0)return;const e=effects[name];if(!e)return;for(const a of Object.values(effects)){a.pause();try{a.currentTime=0}catch{}}e.volume=effectVolume(name);e.play().catch(()=>{});}
   function musicContext(currentScreen,r){
     if(currentScreen!=='game'||!r)return 'approach';
     if(r.phase==='combat'){
@@ -125,8 +130,48 @@
     return ['approach','depths','hollow','drowned','starless'][index]||'approach';
   }
   function selectTrack(){return musicContext(screen,engine.run);}
-  const musicVolume=()=>clamp(number(audioPref.volume,.55),0,1);
+  const musicBase=()=>clamp(number(audioPref.volume,.55),0,1);
+  const musicVolume=()=>musicBase()*musicDuck;
   const canPlayMusic=()=>audioStarted&&audioPref.music;
+  function applyAudioLevels(){
+    const t=musicTransition?.mix??1;
+    musicDecks.forEach((d,i)=>{d.audio.volume=musicVolume()*(musicTransition?(i===musicTransition.to?Math.sin(t*Math.PI/2):i===musicTransition.from?Math.cos(t*Math.PI/2):0):(i===activeDeck?1:0));});
+    victoryAudio.volume=musicBase();
+    for(const [name,a] of Object.entries(effects))a.volume=effectVolume(name);
+  }
+  function rampDuck(target,ms=220){
+    if(duckTimer!==null){clearInterval(duckTimer);duckTimer=null;}
+    const from=musicDuck;if(!ms||from===target){musicDuck=target;applyAudioLevels();return;}
+    let tick=0,steps=Math.ceil(ms/30);
+    duckTimer=setInterval(()=>{musicDuck=from+(target-from)*Math.min(1,++tick/steps);applyAudioLevels();if(tick>=steps){clearInterval(duckTimer);duckTimer=null;}},30);
+  }
+  function stopVictoryMusic(restore=true){
+    ++victoryToken;victoryPlaying=false;victoryAudio.pause();try{victoryAudio.currentTime=0}catch{}
+    rampDuck(1,restore?500:0);
+  }
+  function victoryKind(context,result){
+    if(result?.title==='SPIRE CONQUERED'||context?.victoryKind==='summit')return 'summit';
+    if(result?.title==='MILESTONE BOSS DEFEATED'||context?.victoryKind==='boss')return 'boss';
+    return context?.victoryKind==='elite'?'elite':'normal';
+  }
+  function startVictoryMusic(kind){
+    if(!canPlayMusic()||musicBase()<=0)return false;
+    stopVictoryMusic(false);const token=++victoryToken;victoryPlaying=true;
+    victoryAudio.src='music/'+(victoryFiles[kind]||victoryFiles.normal);victoryAudio.volume=musicBase();rampDuck(.13,210);
+    try{Promise.resolve(victoryAudio.play()).catch(()=>{if(token===victoryToken)stopVictoryMusic();});}catch{stopVictoryMusic();return false;}
+    return true;
+  }
+  victoryAudio.addEventListener('ended',()=>{if(victoryPlaying){stopVictoryMusic();updateMusic();}});
+  victoryAudio.addEventListener('error',()=>{if(victoryPlaying){stopVictoryMusic();updateMusic();}});
+  function setAudioVolume(channel,value){
+    if(!['volume','sfxVolume'].includes(channel))return;
+    audioPref[channel]=clamp(number(value,0)/100,0,1);saveAudio();applyAudioLevels();
+    if(channel==='sfxVolume'&&audioPref.sfxVolume===0)Object.values(effects).forEach(a=>a.pause());
+  }
+  function volumeControls(){
+    const slider=(id,label,key,desc)=>'<label class="audio-volume-control" for="'+id+'"><span><strong>'+label+'</strong><output id="'+id+'-value" for="'+id+'">'+Math.round(audioPref[key]*100)+'%</output></span><input id="'+id+'" data-audio-volume="'+key+'" type="range" min="0" max="100" step="1" value="'+Math.round(audioPref[key]*100)+'" aria-label="'+label+'"><small>'+desc+'</small></label>';
+    return '<div class="audio-volume-settings">'+slider('music-volume','Music volume','volume','Soundtrack and encounter victory music')+slider('sfx-volume','Sound effects volume','sfxVolume','Dice, attacks, spells and rewards')+'</div>';
+  }
   function assignMusic(deck,file,preload='auto'){
     deck.audio.preload=preload;
     if(deck.file!==file||deck.audio.error){deck.file=file;deck.audio.src='music/'+file;deck.audio.load?.();}
@@ -160,7 +205,7 @@
     const next=previous<0?0:1-previous,deck=musicDecks[next];
     musicTrack=key;musicIndex=index%spec.files.length;activeDeck=next;
     deck.fallbackCount=0;assignMusic(deck,file);deck.audio.volume=0;
-    const transition={from:previous,to:next};musicTransition=transition;
+    const transition={from:previous,to:next,mix:0};musicTransition=transition;
     const fadeMs=reason==='loop'?4000:1800,steps=Math.ceil(fadeMs/50);
     playDeck(deck).then(()=>{
       if(musicTransition!==transition||!canPlayMusic())return;
@@ -169,8 +214,7 @@
         if(musicTransition!==transition||!canPlayMusic()){settleMusic(false);return;}
         const t=Math.min(1,++tick/steps);
         // Equal-power blend: no sudden loudness drop during the overlap.
-        deck.audio.volume=musicVolume()*Math.sin(t*Math.PI/2);
-        if(old)old.audio.volume=musicVolume()*Math.cos(t*Math.PI/2);
+        transition.mix=t;applyAudioLevels();
         if(t>=1)settleMusic();
       },50);
     }).catch(()=>{
@@ -182,17 +226,18 @@
   for(const deck of musicDecks){
     deck.audio.addEventListener('error',()=>musicError(deck));
     deck.audio.addEventListener('timeupdate',()=>{
-      if(musicDecks[activeDeck]!==deck||musicTransition||!canPlayMusic())return;
+      if(musicDecks[activeDeck]!==deck||musicTransition||!canPlayMusic()||victoryPlaying)return;
       const {duration,currentTime}=deck.audio;
       if(Number.isFinite(duration)&&duration>8&&duration-currentTime<=4.15&&currentTime>4)startMusic(musicTrack,musicIndex+1,'loop');
     });
     deck.audio.addEventListener('ended',()=>{
-      if(musicDecks[activeDeck]===deck&&!musicTransition&&canPlayMusic())startMusic(musicTrack,musicIndex+1,'loop');
+      if(musicDecks[activeDeck]===deck&&!musicTransition&&canPlayMusic()&&!victoryPlaying)startMusic(musicTrack,musicIndex+1,'loop');
     });
   }
   function updateMusic(){
-    if(!canPlayMusic()){settleMusic(false);for(const d of musicDecks)d.audio.pause();return;}
+    if(!canPlayMusic()){if(victoryPlaying||musicDuck!==1)stopVictoryMusic(false);settleMusic(false);for(const d of musicDecks)d.audio.pause();return;}
     const key=selectTrack();
+    if(victoryPlaying&&key!=='treasure'&&key!==musicTrack)stopVictoryMusic(false);
     if(key!==musicTrack||activeDeck<0){startMusic(key);return;}
     const deck=musicDecks[activeDeck];
     if(!musicTransition){
@@ -201,7 +246,7 @@
     }
   }
   function wakeAudio(){if(!audioStarted){audioStarted=true;updateMusic()}}
-  function settings(){return '<div class="audio-tools">'+btn('music',audioPref.music?'Music on':'Music off','utility '+(audioPref.music?'on':''),'aria-pressed="'+audioPref.music+'" title="'+esc('Soundtrack: '+tracks[selectTrack()].title)+'"')+btn('sfx',audioPref.sfx?'SFX on':'SFX off','utility '+(audioPref.sfx?'on':''),'aria-pressed="'+audioPref.sfx+'"')+'</div>';}
+  function settings(){return '<div class="audio-tools">'+btn('music',audioPref.music?'Music on':'Music off','utility '+(audioPref.music?'on':''),'aria-pressed="'+audioPref.music+'" title="'+esc('Soundtrack: '+tracks[selectTrack()].title)+'"')+btn('sfx',audioPref.sfx?'SFX on':'SFX off','utility '+(audioPref.sfx?'on':''),'aria-pressed="'+audioPref.sfx+'"')+btn('volume','Volume','utility','aria-label="Audio volume settings"')+'</div>';}
   function brand(){return '<div class="brand"><span class="brand-mark" aria-hidden="true">◆</span><span>ASHEN <b>SPIRE</b></span>'+(testBuild?'<span class="test-pill" title="Changes here are separate from the live game">TEST BUILD</span>':'')+'</div>';}
   function standardHeader(extra=''){return '<header class="site-header"><div class="header-inner">'+brand()+extra+'<nav class="header-actions" aria-label="Game controls">'+settings()+btn('dev','Dev tools','utility')+'</nav></div></header>';}
   function metaStats(meta=engine.meta||{}){return '<div class="meta-stats"><div><strong>'+number(meta.runs)+'</strong><span>Expeditions</span></div><div><strong>'+number(meta.wins)+'</strong><span>Victories</span></div><div><strong>'+number(meta.bestFloor)+'/'+CAMPAIGN_MAX+'</strong><span>Best floor</span></div><div><strong>'+number(meta.essence)+'</strong><span>Essence</span></div></div>';}
@@ -252,11 +297,13 @@
   }
   function itemArt(item,cls='item-image'){const kind=item?.kind||item?.slot;const fallback='art/icons/'+(kind==='weapon'?'weapon':kind==='armor'?'shield':kind==='draught'?'potion':kind==='gold'?'gold':'relic')+'.webp';return '<img class="'+esc(cls)+'" src="'+esc(item?.art||fallback)+'" data-fallback="'+esc(fallback)+'" alt="" decoding="async">';}
   function cleanItem(id,data={},kind='relic'){return {id,kind,rarity:'Common',...data};}
+  function itemNameHTML(item,fallback='Unknown item'){const rank=Math.max(0,Math.floor(number(item?.enhancementRank))),raw=String(item?.name||item?.id||fallback),suffix=' +'+rank,name=rank&&raw.endsWith(suffix)?raw.slice(0,-suffix.length):raw;return '<span class="item-title"><strong>'+esc(name)+'</strong>'+(rank?'<span class="item-rank" aria-label="Enhancement rank '+rank+'">+'+rank+'</span>':'')+'</span>';}
   function itemStats(item,cls='item-stats'){return item?.stats?.length?'<dl class="'+esc(cls)+'">'+item.stats.map(row=>'<div><dt>'+esc(row.label)+'</dt><dd>'+esc(row.value)+'</dd></div>').join('')+'</dl>':'';}
-  function itemCompare(item){return item?.compare?.length?'<dl class="item-comparison">'+item.compare.map(row=>'<div><dt>'+esc(row.label)+'</dt><dd>'+esc(row.value)+'</dd></div>').join('')+'</dl>':'';}
+  function comparisonTone(row){if(['gain','loss','neutral'].includes(row.tone))return row.tone;const raw=String(row.value).trim().replace('−','-');if(!/^[+-]\d+/.test(raw))return 'neutral';let amount=Number.parseInt(raw,10);if(/cost/i.test(row.label))amount=-amount;return amount>0?'gain':amount<0?'loss':'neutral';}
+  function itemCompare(item){return item?.compare?.length?'<div class="item-compare-block"><span class="comparison-heading">'+(item.enhancement?'Enhancement preview':'Compared with equipped')+'</span><dl class="item-comparison">'+item.compare.map(row=>'<div><dt>'+esc(row.label)+'</dt><dd class="compare-'+comparisonTone(row)+'">'+esc(row.value)+'</dd></div>').join('')+'</dl></div>':'';}
   function itemRarity(item){return (item?.rarity?'<span class="rarity '+rarityClass(item.rarity)+'">'+esc(item.rarity)+'</span>':'')+((item?.classOnly||item?.class)?'<span class="class-item-tag">'+esc(item.classOnly||item.class)+' only</span>':'');}
   function relicIcon(relic){return itemArt(relic,'pixel-icon item-image');}
-  function itemInfoHTML(item,extra=''){return '<div class="inspect-heading">'+itemArt(item)+'<div><strong>'+esc(item.name||item.id)+'</strong><div class="inspect-type">'+itemRarity(item)+(item.kind?'<span>'+esc(item.kind)+'</span>':'')+'</div></div></div>'+(item.desc?'<p class="item-description">'+esc(item.desc)+'</p>':'')+itemStats(item)+itemCompare(item)+extra;}
+  function itemInfoHTML(item,extra=''){return '<div class="inspect-heading">'+itemArt(item)+'<div>'+itemNameHTML(item)+'<div class="inspect-type">'+itemRarity(item)+(item.kind?'<span>'+esc(item.kind)+'</span>':'')+'</div></div></div>'+(item.desc?'<p class="item-description">'+esc(item.desc)+'</p>':'')+itemStats(item)+itemCompare(item)+extra;}
   function itemTrigger(item,body,cls='item-inspect-trigger'){if(!item)return body;const key='item-'+itemSpecs.size;itemSpecs.set(key,item);const label=[item.name,item.rarity,(item.classOnly||item.class)?(item.classOnly||item.class)+' only':'',item.desc,...(item.stats||[]).map(v=>v.label+': '+v.value),'Tap for details'].filter(Boolean).join('. ');return '<button type="button" class="'+esc(cls)+' item-inspect-trigger" data-item-key="'+key+'" aria-label="'+esc(label)+'">'+body+'</button>';}
   function hideItemDetails(){if(hoverItem)hoverItem.removeAttribute('aria-describedby');itemPopover?.remove();itemPopover=null;hoverItem=null;itemPinned=false;}
   function placeItemDetails(){if(!hoverItem?.isConnected||!itemPopover){hideItemDetails();return;}const a=hoverItem.getBoundingClientRect(),gap=9,margin=10,w=itemPopover.offsetWidth,h=itemPopover.offsetHeight;let left=a.right+gap,top=a.top;if(left+w>innerWidth-margin)left=a.left-w-gap;if(left<margin){left=clamp(a.left,margin,Math.max(margin,innerWidth-w-margin));top=a.bottom+gap;if(top+h>innerHeight-margin)top=a.top-h-gap;}top=clamp(top,margin,Math.max(margin,innerHeight-h-margin));itemPopover.style.left=left+'px';itemPopover.style.top=top+'px';}
@@ -272,7 +319,7 @@
   function tooltip(label,description){return '<span class="tooltip-wrap"><span tabindex="0" class="info-mark" aria-label="'+esc(label+': '+description)+'">?</span><span class="tooltip" role="tooltip">'+esc(description)+'</span></span>';}
   const tips={hp:'Hit points. At zero health your expedition ends unless a relic saves you. Rest and draughts restore health.',resolve:'Mental stamina. Resolve powers summons and some abilities. Dread drains it; reaching zero during a dread pulse deals HP damage.',corruption:'The Spire’s influence. 40–69 subtracts 1 from attacks and checks; 70+ subtracts 2 and new corruption costs 1 Resolve. Sanctuaries and relics can help.',ac:'Armor class. Enemy d20 attack totals must meet or exceed this threshold to hit.',xp:'Earn experience from encounters. Leveling increases maximum health; full expeditions also offer specializations, class milestones and feats.',uses:'Class abilities have limited uses each encounter. They renew as you enter the next battle.',gold:'Gold buys gear, potions and allies in the Spire.',potions:'Healing draughts restore 6–11 HP. Use them during combat at the cost of a turn.'};
   function meter(label,key,val,max,cls){const value=number(val),mx=Math.max(1,number(max,1));return '<div class="meter '+cls+'"><div class="meter-label"><span>'+esc(label)+' '+tooltip(label,tips[key])+'</span><strong>'+value+' <small>/ '+mx+'</small></strong></div><div class="meter-track" role="progressbar" aria-label="'+esc(label)+'" aria-valuenow="'+clamp(value,0,mx)+'" aria-valuemin="0" aria-valuemax="'+mx+'"><div class="meter-fill" style="width:'+clamp(value/mx*100,0,100)+'%"></div></div></div>';}
-  function gearList(run,items={}){return '<div class="gear-list">'+['weapon','armor'].map(slot=>{const id=run.equipment?.[slot],item=items[slot]||cleanItem(id||'starter-'+(slot==='weapon'?run.class.toLowerCase():'armor'),C.equipment?.[id]||{name:slot==='weapon'?C.classes?.[run.class]?.weapon:'Traveling armor',art:slot==='weapon'?C.classes?.[run.class]?.weaponArt:'art/items/starter-armor.webp'},slot);return itemTrigger(item,itemArt(item)+'<span class="gear-label"><small>'+esc(slot)+' '+itemRarity(item)+'</small><strong>'+esc(item.name||'Unarmed')+'</strong><span class="equipment-preview">'+(item.stats||[]).slice(0,2).map(row=>'<span>'+esc(row.label)+' <b>'+esc(row.value)+'</b></span>').join('')+'</span></span><span class="item-detail-mark" aria-hidden="true">ⓘ</span>','gear-row');}).join('')+'</div>';}
+  function gearList(run,items={}){return '<div class="gear-list">'+['weapon','armor'].map(slot=>{const id=run.equipment?.[slot],item=items[slot]||cleanItem(id||'starter-'+(slot==='weapon'?run.class.toLowerCase():'armor'),C.equipment?.[id]||{name:slot==='weapon'?C.classes?.[run.class]?.weapon:'Traveling armor',art:slot==='weapon'?C.classes?.[run.class]?.weaponArt:'art/items/starter-armor.webp'},slot),stats=(item.stats||[]).filter(row=>slot==='weapon'?/^(Attack roll|Attack damage)$/.test(row.label):/^Total armor class$/.test(row.label)||row.label==='Attack damage reduction'&&number(row.value)>0);return itemTrigger(item,itemArt(item)+'<span class="gear-label"><small>'+esc(slot)+' '+itemRarity(item)+'</small>'+itemNameHTML(item,'Unarmed')+'<span class="equipment-preview">'+(stats.length?stats:(item.stats||[]).slice(0,2)).map(row=>'<span>'+esc(row.label)+' <b>'+esc(row.value)+'</b></span>').join('')+'</span></span><span class="item-detail-mark" aria-hidden="true">ⓘ</span>','gear-row'+(item.enhancementRank?' enhanced-gear':''));}).join('')+'</div>';}
   function partyCard(id,type,run,provided){
     const summon=type==='summon',data=summon?run.combat?.summon:(type==='pet'?C.pets:C.companions)?.[id];if(!data)return '';
     const hp=summon?data.hp:type==='pet'?run.petHp:run.companionHp?.[id],maxHP=summon?data.maxHP:data.hp,current=number(hp,maxHP),name=data.name;
@@ -342,7 +389,7 @@
   function enemyImpact(e){if(!e)return '';if(e.tone==='dread'){return '<div class="impact-value dread"><span>'+((e.resolveLoss??0)>0?'−'+esc(e.resolveLoss)+' Resolve':'Dread pulse')+'</span>'+((e.corruptionGain??0)>0?'<small>+'+esc(e.corruptionGain)+' Corruption</small>':'')+(number(e.damage)>0?'<span>−'+number(e.damage)+' HP</span>':'')+'</div>';}if(e.damage!==undefined&&e.damage!==null)return '<div class="impact-value '+enemyTone(e.tone)+'"><span>'+(number(e.damage)>0?'−'+number(e.damage)+' HP':e.tone==='miss'?'MISSED':'0 DAMAGE')+'</span><small>'+esc(e.target||'Target')+'</small></div>';if(e.tone==='miss')return '<div class="impact-value miss"><span>MISSED</span><small>No damage taken</small></div>';return '';}
   function enemyResultCard(e){if(!e)return '';return '<div class="outcome-panel enemy-outcome enemy-tone-'+enemyTone(e.tone)+'"><div class="turn-label">ENEMY RESPONSE</div><div class="outcome-heading"><span class="outcome-symbol" aria-hidden="true">'+enemyResultSymbol(e.tone)+'</span><strong>'+esc(e.title||'ENEMY ACTION')+'</strong></div>'+enemyActor(e)+enemyImpact(e)+mathHTML(e,true)+'<p>'+esc(e.story||'')+'</p>'+changesHTML(e.changes)+'</div>'}
   function alliedRecap(actions){return actions?.length?'<div class="allied-recap"><span>ALLY ACTIONS</span>'+actions.map(a=>'<p>'+esc(a.story||[a.actor,a.target].filter(Boolean).join(' → '))+'</p>').join('')+'</div>':''}
-  function acquisitionHTML(items,compact=false){return items?.length?'<div class="acquisition-list '+(compact?'compact':'')+'">'+items.map(i=>'<div class="acquisition-card rarity-'+rarityClass(i.rarity)+'">'+itemArt(i)+'<div><div class="acquired-name"><strong>'+esc(i.name||i.id)+'</strong>'+(i.quantity>1?'<span>×'+esc(i.quantity)+'</span>':'')+'</div>'+itemRarity(i)+(i.desc?'<p>'+esc(i.desc)+'</p>':'')+itemStats(i)+'</div></div>').join('')+'</div>':'';}
+  function acquisitionHTML(items,compact=false){return items?.length?'<div class="acquisition-list '+(compact?'compact':'')+'">'+items.map(i=>'<div class="acquisition-card rarity-'+rarityClass(i.rarity)+(i.enhancement?' enhanced-acquisition':'')+'">'+itemArt(i)+'<div><div class="acquired-name">'+itemNameHTML(i)+(i.quantity>1?'<span>×'+esc(i.quantity)+'</span>':'')+'</div>'+itemRarity(i)+(i.enhancement?'<span class="enhancement-acquired">Enhanced</span>':'')+(i.desc?'<p>'+esc(i.desc)+'</p>':'')+itemStats(i)+'</div></div>').join('')+'</div>':'';}
   function outcomePanel(r){
     if(!r)return '';const player=playerResult(r),combatResult=!!r.playerAction||!!r.enemyAction||!!r.alliedActions?.length;
     return '<section id="latest-result" class="turn-recap '+(combatResult?'combat-recap':'')+'" tabindex="-1" aria-label="Latest action outcome" aria-live="polite"><div class="outcome-panel '+toneClass(player.tone)+'">'+(combatResult?'<div class="turn-label">YOUR ACTION</div>':'')+'<div class="outcome-heading"><span class="outcome-symbol" aria-hidden="true">'+resultSymbol(player.tone)+'</span><strong>'+esc(player.title||'OUTCOME')+'</strong></div>'+mathHTML(player)+'<p>'+esc(player.story||'')+'</p>'+changesHTML(player.changes)+acquisitionHTML(r.acquired,true)+'</div>'+enemyResultCard(r.enemyAction)+alliedRecap(r.alliedActions)+(combatResult&&r.playerAction&&r.title!==player.title&&['failure','victory'].includes(r.tone)?'<div class="end-result '+toneClass(r.tone)+'"><strong>'+esc(r.title)+'</strong><p>'+esc(r.story)+'</p>'+changesHTML(r.changes)+'</div>':'')+'</section>';
@@ -375,10 +422,10 @@
   function actionCard(o){
     if(o.item&&!o.roll&&!['potion','road-potion'].includes(o.id)){
       const i=o.item,name=i.name||o.label,merchant=engine.run?.phase==='merchant',forge=String(o.tag||'').startsWith('Forge · '),price=merchant?(o.tag||''):forge?o.tag.slice('Forge · '.length):'';
-      const extraDescription=String(o.description||'').replace(i.desc||'___','').replace(/\s+/g,' ').trim();
-      const note=merchant?'':extraDescription?'<span class="item-choice-note">'+esc(extraDescription)+'</span>':'';
-      const cta=merchant?(o.disabled?'Unavailable':'Buy · '+price):forge?(o.disabled?'Unavailable · '+price:'Reforge · '+price):o.label===name?'Claim reward':o.label;
-      return btn('act:'+o.id,'<span class="item-choice-portrait">'+itemArt(i)+itemRarity(i)+'</span><span class="item-choice-text"><strong>'+esc(name)+(i.quantity>1?' ×'+esc(i.quantity):'')+'</strong><span class="item-choice-desc">'+esc(i.desc||o.description||'')+'</span>'+itemStats(i)+itemCompare(i)+note+'<span class="item-choice-cta"><span>'+esc(cta)+'</span><span aria-hidden="true">›</span></span></span>','action-button item-choice rarity-'+rarityClass(i.rarity),(o.disabled?'disabled ':'')+'aria-label="'+esc(o.label+(price?' · '+price:''))+'"');}
+      const extraDescription=String(o.description||'').replace(i.desc||'___','').replace(/^\s*·\s*replaces your (weapon|armor) equipment\.?\s*$/i,'').replace(/\s+/g,' ').trim();
+      const note=merchant||forge?'':extraDescription?'<span class="item-choice-note">'+esc(extraDescription)+'</span>':'';
+      const enhance=i.enhancement?'Enhance to +'+number(i.enhancementRank):'',cta=o.disabled?'Unavailable'+(price?' · '+price:''):merchant?'Buy · '+price:forge?(enhance||'Reforge')+' · '+price:enhance|| (o.label===name?'Claim reward':o.label);
+      return btn('act:'+o.id,'<span class="item-choice-portrait">'+itemArt(i)+itemRarity(i)+(i.enhancement?'<span class="enhancement-label">Enhancement</span>':'')+'</span><span class="item-choice-text">'+itemNameHTML({...i,name:name+(i.quantity>1?' ×'+i.quantity:'')})+'<span class="item-choice-desc">'+esc(i.desc||o.description||'')+'</span>'+itemStats(i)+itemCompare(i)+note+'<span class="item-choice-cta"><span>'+esc(cta)+'</span><span aria-hidden="true">›</span></span></span>','action-button item-choice rarity-'+rarityClass(i.rarity)+(i.enhancement?' enhancement-choice':''),(o.disabled?'disabled ':'')+'aria-label="'+esc(o.label+(price?' · '+price:''))+'"');}
     return btn('act:'+o.id,(o.classAction?'<span class="class-action-icon">'+(o.art?art(o.art,'','pixel-icon'):icon(engine.run?.class==='Fighter'||engine.run?.class==='Rogue'||engine.run?.class==='Barbarian'?'weapon':'lantern'))+'</span>':'')+'<span class="action-text"><strong>'+esc(o.label)+'</strong>'+(o.description?'<small>'+esc(o.description)+'</small>':'')+(o.cost?'<span class="action-cost">'+[o.cost.uses?o.cost.uses+' ability use'+(o.cost.uses!==1?'s':''):'',o.cost.resolve?o.cost.resolve+' Resolve':'',o.cost.resource?((typeof o.cost.resource==='object'?((o.cost.resource.amount||o.cost.resource.value||'')+' '+(o.cost.resource.name||'class resource')):o.cost.resource+' '+(liveView?.classCombat?.resource?.name||'class resource'))):'',o.id==='technique'?'Once per encounter':''].filter(Boolean).map(esc).join(' · ')+'</span>':'')+'</span>'+(o.tag?'<span class="action-tag '+(o.roll?'rolled':'')+'">'+esc(o.tag)+'</span>':'')+'<span class="choice-arrow" aria-hidden="true">›</span>','action-button '+(o.roll?'has-roll ':'')+(o.classAction?'class-action class-action-'+esc(o.id)+(o.raceAction?' race-action':''):''),o.disabled?'disabled':'');}
   function intentHTML(combat,profile){
     const intent=profile||combat?.intentProfile||{},key=String(intent.key||combat?.intent||'').toLowerCase();
@@ -417,10 +464,12 @@
     const heading='<header class="scene-heading"><div class="scene-overline"><span class="scene-depth">FLOOR '+floor+' / '+maxFloorOf(run)+'</span>'+esc(spec.name)+'<span class="scene-act">'+esc(act.name)+'</span></div><div class="scene-title-row"><h1>'+esc(title)+'</h1>'+(options.length?btn('jump-actions','Actions','utility action-jump','aria-controls="room-actions"'):'')+'</div></header>';
     const actions=phase==='route'?'<div class="room-caption"><h2>Choose your next chamber</h2></div><div class="door-grid" id="room-actions" tabindex="-1">'+options.map((o,i)=>doorCard(o,i,run.doors)).join('')+'</div>':options.length?'<div class="action-list '+(levelUp?'perk-choice-list':options.some(o=>o.item&&!o.roll&&!['potion','road-potion'].includes(o.id))?'has-item-choices':'')+'" id="room-actions" tabindex="-1" aria-label="'+(levelUp?(view.progression?.pending?.kind==='feat'?'Choose a feat':'Choose a specialization'):'Available actions')+'">'+options.map(levelUp?perkCard:actionCard).join('')+'</div>':'';
     const npc=phase==='event'?C.events?.find(e=>e.id===run.eventId)?.npc:null;
-    const sceneStory=(npc?'<div class="npc-introduction">'+icon('lantern')+'<div><span>ENCOUNTER</span><strong>'+esc(npc.name)+'</strong><small>'+esc(npc.role||'Denizen of the Spire')+'</small></div></div>':'')+'<p class="scene-story">'+esc(view.story||'')+'</p>';
-    const lore=phase==='route'&&spec.desc?'<p class="floor-lore">'+esc(spec.desc)+'</p>':'';
-    const content=phase==='combat'?battleInfo(run)+intentHTML(run.combat,view.intent)+classResourcePanel(view)+actions+outcomePanel(view.result)+'<p class="scene-story combat-story">'+esc(view.story||'')+'</p>':levelUp?levelUpBanner(view)+actions+outcomePanel(view.result):terminal?summaryPanel(view)+sceneStory+outcomePanel(view.result):outcomePanel(view.result)+lore+sceneStory+actions;
-    return '<article class="main-column"><section class="scene-panel panel '+esc(phase)+'">'+heading+(!levelUp?sceneArtwork(view):'')+'<div class="scene-content">'+content+(terminal?'<div class="end-choices">'+btn('new','Begin another expedition','primary')+btn('chronicle','Review your legacy','secondary')+btn('title','Main menu','text-button')+'</div>':'')+'</div></section></article>';
+    const story=String(view.story||'').trim(),lore=phase==='route'?String(spec.desc||'').trim():'',npcIntro=npc?'<div class="npc-introduction">'+icon('lantern')+'<div><strong>'+esc(npc.name)+'</strong><small>'+esc(npc.role||'Denizen of the Spire')+'</small></div></div>':'';
+    // Narrative is part of the encounter itself, not the outcome log. Place it
+    // before scenery, tactical information or choices in both DOM and visual order.
+    const sceneStory=!levelUp&&(story||lore||npcIntro)?'<section class="scene-narrative" aria-label="Encounter narrative">'+(lore?'<p class="scene-story">'+esc(lore)+'</p>':'')+(story&&story!==lore?'<p class="scene-story'+(lore?' route-brief':'')+'">'+esc(story)+'</p>':'')+npcIntro+'</section>':'';
+    const content=phase==='combat'?battleInfo(run)+intentHTML(run.combat,view.intent)+classResourcePanel(view)+actions+outcomePanel(view.result):levelUp?levelUpBanner(view)+actions+outcomePanel(view.result):terminal?summaryPanel(view)+outcomePanel(view.result):outcomePanel(view.result)+actions;
+    return '<article class="main-column"><section class="scene-panel panel '+esc(phase)+'">'+heading+sceneStory+(!levelUp?sceneArtwork(view):'')+'<div class="scene-content">'+content+(terminal?'<div class="end-choices">'+btn('new','Begin another expedition','primary')+btn('chronicle','Review your legacy','secondary')+btn('title','Main menu','text-button')+'</div>':'')+'</div></section></article>';
   }
   function gameScreen(){liveView=engine.getView();const view=liveView,run=view.run;if(!run){screen='title';return titleScreen();}return runHeader(view)+(view.devMode?'<div class="sandbox-banner"><b>Developer sandbox</b><span>Temporary state — your real expedition and unlocks are protected.</span>'+btn('exitdev','Exit sandbox','text-button')+'</div>':'')+'<main class="game-layout">'+adventurer(run,view.items,view.perks,view.raceTrait,view.progression)+center(view)+pathPanel(run,view.meta,view.items)+'</main>';}
   function chronicleScreen(){const meta=engine.meta||{},ids=eligibleRelics();return standardHeader(btn('title','Main menu','utility'))+'<main class="chronicle-layout"><div class="chronicle-header"><p class="kicker">YOUR LEGACY</p><h1>Chronicle</h1><p>Recorded expeditions, persistent essence, and relics available at the start of each climb.</p></div><section class="panel chronicle-panel">'+metaStats(meta)+'</section><section class="panel chronicle-panel challenge-record"><div><p class="kicker">ASCENDANT CHALLENGE</p><h2>'+ (meta.ascendantUnlocked?'The summit is yours':'A greater trial awaits')+'</h2><p class="muted">'+(meta.ascendantUnlocked?'Ascendant difficulty is available during character creation.':'Conquer a full campaign on Standard to unlock a harder climb.')+'</p></div><div class="challenge-record-stats"><div><strong>'+number(meta.campaignWins)+'</strong><span>Full campaign wins</span></div><div><strong>'+number(meta.ascendantWins)+'</strong><span>Ascendant wins</span></div></div></section><section class="panel chronicle-panel"><div class="panel-title"><div><h2>Starting relic collection</h2><p class="muted">Starter and milestone unlocks. Discover other relics within the Spire itself.</p></div><span class="tiny">'+ids.length+' unlocked</span></div><div class="chronicle-relics">'+entries(C.relics).filter(([id,r])=>r.starter||r.unlockFloor||ids.includes(id)).map(([id,r])=>'<div class="chronicle-relic '+(ids.includes(id)?'':'locked')+'">'+itemArt(cleanItem(id,r))+'<strong>'+esc(r.name)+'</strong><span class="rarity '+rarityClass(r.rarity)+'">'+(ids.includes(id)?esc(r.rarity):'Locked'+(r.unlockFloor?' · Floor '+r.unlockFloor:''))+'</span><p>'+esc(r.desc)+'</p></div>').join('')+'</div></section>'+btn('new','Start a new expedition','primary')+'</main>';}
@@ -456,6 +505,7 @@
   }
   function dialogHTML(){if(!dialog)return '';let content='',title='',footer='';
     if(dialog==='art'&&artViewer){title=artViewer.title;content='<img class="art-viewer-image" src="'+esc(artViewer.src)+'" alt="'+esc(artViewer.title)+'">';footer=btn('close','Back to expedition','secondary');}
+    else if(dialog==='volume'){title='Audio volume';content=volumeControls();footer=btn('close','Done','primary');}
     else if(dialog==='replace'){title='Start a new expedition?';content='<p>Your current expedition will end and its progress will be recorded. Your permanent unlocks are retained.</p>';footer=btn('close','Keep current game','secondary')+btn('confirm-new','End run & continue','danger');}
     else if(dialog==='dev'){
       title='Developer tools';
@@ -478,7 +528,7 @@
     if(run?.combat?.summon){const p=run.combat.summon;actors[p.name]={name:p.name,hp:p.hp,max:p.maxHP||p.hp,art:p.art};}
     const player={name:run?.name||'Adventurer',race:run?.race,class:run?.class,hp:run?.hp,max:run?.maxHP,art:portraitPath(run?.race,run?.class),portrait:true};
     const enemy={name:run?.combat?.name||'Training sentinel',hp:run?.combat?.hp,max:run?.combat?.maxHP,art:enemyArt||'art/iron-sentinel.webp'};
-    return {player,enemy,actors,action,label,combat:!!run?.combat};
+    return {player,enemy,actors,action,label,combat:!!run?.combat,victoryKind:run?.combat?.kind==='boss'&&run.floor>=maxFloorOf(run)?'summit':run?.combat?.kind||'normal'};
   }
   function changeDelta(data,label){
     const c=data?.changes?.find(ch=>String(ch.label).toLowerCase()===String(label).toLowerCase());return c?number(String(c.value).replace('−','-')):0;
@@ -626,7 +676,7 @@
           }else{if(!isRolled)visual.innerHTML='<div class="feedback-emblem" aria-hidden="true">'+resultSymbol(d.tone)+'</div>';detail.innerHTML=mathHTML(d)+'<p>'+esc(d.story||'')+'</p>'+changesHTML(d.changes);if(!motion&&['success','critical','victory'].includes(d.tone))card.classList.add('reward-pulse');}
         }
         const fx=stageEffect(stage,d,context);if(fx)detail.insertAdjacentHTML('afterbegin',fx);
-        nextBtn.disabled=false;sfx(stage.sound);
+        nextBtn.disabled=false;if(stage.type==='resolution'){if(!startVictoryMusic(victoryKind(context,d)))sfx(stage.sound);}else sfx(stage.sound);
         // Only an explicit player action advances or closes the sequence.
         if(document.activeElement===skipBtn||document.activeElement===document.body)nextBtn.focus({preventScroll:true});
       };
@@ -660,6 +710,7 @@
     if(action.startsWith('act:')){execute(action.slice(4));return;}
     if(action==='view-art'){const img=trigger?.querySelector('img');if(img){artViewer={title:trigger.dataset.artTitle,src:img.currentSrc||img.src,role:trigger.dataset.artRole};dialog='art';render({preserve:true})}return;}
     if(action==='jump-actions'){focusActions();return;}
+    if(action==='volume'){dialog='volume';render({preserve:true});return;}
     if(action==='music'){audioPref.music=!audioPref.music;saveAudio();updateMusic();render({preserve:true});return;}
     if(action==='sfx'){audioPref.sfx=!audioPref.sfx;saveAudio();if(!audioPref.sfx)Object.values(effects).forEach(a=>a.pause());else sfx('select');render({preserve:true});return;}
     sfx('select');
@@ -705,7 +756,7 @@
   window.addEventListener('scroll',()=>{if(itemPopover){if(itemPinned)placeItemDetails();else hideItemDetails()}},{passive:true,capture:true});
   mount.addEventListener('click',e=>{const itemTrigger=e.target.closest('[data-item-key]');if(itemTrigger){e.preventDefault();showItemDetails(itemTrigger,true);return;}const trigger=e.target.closest('[data-ui]');if(trigger&&!trigger.disabled){e.preventDefault();handle(trigger.dataset.ui,trigger);}else if(e.target.matches('[data-dismiss]')){handle('close');}});
   document.addEventListener('error',e=>{const img=e.target;if(img instanceof HTMLImageElement&&img.dataset.fallback){const fallback=img.dataset.fallback;delete img.dataset.fallback;img.src=fallback;}},true);
-  mount.addEventListener('input',e=>{if(e.target.id==='atlas-search'){atlasQuery=e.target.value;const target=$('#atlas-entries');if(target)target.innerHTML=atlasEntryGrid();return;}if(e.target.dataset.draft==='name'){draft.name=e.target.value;const h=$('.creation-preview-title h2');if(h)h.textContent=draft.name.trim()||'Unnamed adventurer';}else if(e.target.dataset.manual!==undefined){const val=e.target.value;const i=Number(e.target.dataset.manual);draft.manual[i]=val===''?null:Number(val);const total=chStatValue(i),card=e.target.closest('.score-card');if(card){$('.score-value strong',card).textContent=total??'—';$('.score-value span',card).textContent=(total===null?'—':signed(bonus(total)))+' MOD';}const summary=$('.creation-summary');if(summary)summary.outerHTML=creationSummary();}});
+  mount.addEventListener('input',e=>{if(e.target.dataset.audioVolume){setAudioVolume(e.target.dataset.audioVolume,e.target.value);const output=$('#'+e.target.id+'-value');if(output)output.textContent=Math.round(audioPref[e.target.dataset.audioVolume]*100)+'%';return;}if(e.target.id==='atlas-search'){atlasQuery=e.target.value;const target=$('#atlas-entries');if(target)target.innerHTML=atlasEntryGrid();return;}if(e.target.dataset.draft==='name'){draft.name=e.target.value;const h=$('.creation-preview-title h2');if(h)h.textContent=draft.name.trim()||'Unnamed adventurer';}else if(e.target.dataset.manual!==undefined){const val=e.target.value;const i=Number(e.target.dataset.manual);draft.manual[i]=val===''?null:Number(val);const total=chStatValue(i),card=e.target.closest('.score-card');if(card){$('.score-value strong',card).textContent=total??'—';$('.score-value span',card).textContent=(total===null?'—':signed(bonus(total)))+' MOD';}const summary=$('.creation-summary');if(summary)summary.outerHTML=creationSummary();}});
   mount.addEventListener('change',e=>{const target=e.target;if(target.id==='lab-speed'){labSpeed=clamp(number(target.value,1),.5,2);return;}if(target.dataset.draft&&target.dataset.draft!=='name'){draft[target.dataset.draft]=target.value;render({preserve:true});}else if(target.dataset.assign){const [type,i]=target.dataset.assign.split(':');swap(type==='array'?draft.arrayOrder:draft.rollOrder,Number(i),Number(target.value));render({preserve:true});}else if(target.dataset.manual!==undefined){draft.manual[Number(target.dataset.manual)]=target.value===''?null:Number(target.value);}});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&itemPopover){e.preventDefault();hideItemDetails();return;}if(e.key==='Escape'&&dialog){handle('close');}else if(dialog&&e.key==='Tab'){const f=Array.from(document.querySelectorAll('.modal button:not(:disabled), .modal input:not(:disabled), .modal select:not(:disabled)'));if(!f.length)return;if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0].focus();}}});
   render({top:true});

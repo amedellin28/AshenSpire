@@ -362,6 +362,14 @@ input::placeholder{color:#8e848a}select{padding-right:24px}input:hover,select:ho
 .scene-content{padding:17px 19px 22px}
 .scene-story{font-size:17px;line-height:1.55;margin-bottom:16px}
 .combat-story{font-size:16px;color:#c5b7ad;margin:15px 0 0}
+.scene-narrative{padding:16px 19px 18px;border-top:1px solid #75634d60;border-bottom:1px solid #75634d;background:linear-gradient(120deg,#342a2b,#231e27 65%);display:grid;gap:10px}
+.scene-narrative .scene-story{font:17px/1.65 var(--serif);color:#f0e4d5;margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.scene-narrative .route-brief{font-size:15px;color:#d7c7b3}
+.scene-narrative .npc-introduction{background:#19151e90;border:1px solid #80674d;max-width:100%;padding:8px 10px;margin:2px 0 0}
+.scene-narrative .npc-introduction .pixel-icon{width:28px;height:28px}
+.scene-narrative .npc-introduction strong{font:13px/1.5 var(--pixel)}
+.scene-narrative .npc-introduction small{font-size:12px}
+@media(max-width:760px){.scene-narrative{padding:12px 14px 14px;gap:8px}.scene-narrative .scene-story{font-size:16px;line-height:1.6}.scene-narrative .route-brief{font-size:14px}}
 .door-grid{grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:10px;scroll-margin-block:100px 20px}
 .door-card{background:#201b22;border-color:#79644e}
 .door-art{height:clamp(112px,11vw,180px);background:#100d14;border-bottom:1px solid #6d594d}
@@ -540,7 +548,19 @@ input::placeholder{color:#8e848a}select{padding-right:24px}input:hover,select:ho
 .item-stats dt,.item-comparison dt{color:#c6b7b4}
 .item-stats dd,.item-comparison dd{font-weight:650;color:#efd7b0;text-align:right;margin:0;overflow-wrap:anywhere}
 .item-comparison{padding:6px 8px;background:#101016aa;border:1px solid #8d795448}
-.item-comparison dd{color:#c7dcb4}
+.item-compare-block{display:grid;gap:4px}
+.comparison-heading{color:#c3b4a4;font-size:10px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;margin-top:3px}
+.item-comparison dd.compare-neutral{color:#e0d0bc}
+.item-comparison dd.compare-gain{color:#bce1b7}
+.item-comparison dd.compare-loss{color:#f1aca6}
+.item-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 7px;min-width:0;overflow-wrap:anywhere}
+.item-rank{display:inline-block;flex:none;font:650 11px/1.4 system-ui;color:#ffdf9d;background:#332820;border:1px solid #b78e54;padding:1px 5px;white-space:nowrap;text-shadow:0 1px #000}
+.gear-row.enhanced-gear{border-color:#aa8459;box-shadow:inset 0 0 12px #d4a26517}
+.enhancement-choice .item-choice-portrait .item-image{border-color:#c6a56d;box-shadow:0 0 15px #dba65c36}
+.enhancement-choice .item-choice-cta{border-color:#b98e53;background:#33271f;color:#ffe0a6}
+.enhancement-label,.enhancement-acquired{font:650 9px/1.4 system-ui;text-transform:uppercase;letter-spacing:.05em;color:#f1c985}
+.enhancement-acquired{margin-left:6px}
+.enhanced-acquisition{box-shadow:inset 0 0 20px #d4a26517}
 .inspect-hint{display:block;font-size:10px;line-height:1.3;color:#a39a9f;margin-top:10px}
 .relic-tile{grid-template-columns:68px minmax(0,1fr);align-items:center;min-height:126px;gap:10px}
 .relic-tile .relic-selection-art{width:68px;height:68px;border:1px solid #a18059}
@@ -552,7 +572,7 @@ input::placeholder{color:#8e848a}select{padding-right:24px}input:hover,select:ho
 .item-choice-portrait .item-image{width:100%;height:auto;aspect-ratio:1;max-width:112px;border:1px solid var(--item-glow,#9d805b);box-shadow:0 0 15px #0008}
 .item-choice-portrait .rarity{font-size:9px;line-height:1.3;text-align:center}
 .item-choice-text{display:flex;flex-direction:column;align-items:stretch;min-width:0;gap:6px}
-.item-choice-text>strong{font:700 16px/1.25 system-ui;color:#f5e1bc}
+.item-choice-text>.item-title>strong{font:700 16px/1.25 system-ui;color:#f5e1bc}
 .item-choice-desc{font-size:12px;line-height:1.4;color:#dfd5cf}
 .item-choice-note{font-size:11px;color:#bcafb5}
 .item-choice .item-stats,.item-choice .item-comparison{font-size:11px;gap:2px}
@@ -1159,3 +1179,12 @@ button.choice-unpicked:not(:disabled){opacity:.62;pointer-events:none}
  .enemy-intent .intent-name>strong{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){.xp-fill{transition:none}}
+
+/* v0.9 live audio mixer. Compact header control, independently adjustable channels. */
+.audio-volume-settings{display:grid;gap:22px;padding:6px 0}
+.audio-volume-control{display:grid;gap:12px;padding:15px;border:1px solid var(--line);background:#18161b}
+.audio-volume-control>span{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--cream,#eee3cb)}
+.audio-volume-control strong{font-size:16px}
+.audio-volume-control output{font-variant-numeric:tabular-nums;color:#e9bd73;font-size:16px;font-weight:700}
+.audio-volume-control input[type=range]{width:100%;accent-color:#d9a85f;min-height:28px;cursor:pointer;margin:0}
+.audio-volume-control small{color:var(--muted,#b8a99a);font-size:13px;line-height:1.5}

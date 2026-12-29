@@ -94,3 +94,16 @@ console.log('PASS v0.8: single name-only enemy telegraph and detailed actual out
 UI.showFeedback({tone:'success',title:'FEAT LEARNED',story:'Tactical Adept. Gain an additional use.',changes:[]},false,()=>done++,{...ctx,combat:false,phase:'levelup'});
 o=doc.body.last;advance(110);assert.equal(o.querySelector('#feedback-title').textContent,'FEAT LEARNED');const doneBeforeFeat=done;advance(5000);assert.equal(done,doneBeforeFeat);o.querySelector('#feedback-close').onclick();assert.equal(done,doneBeforeFeat+1);
 console.log('PASS feat choice celebrates passive talents and waits for manual confirmation');
+
+// v0.9: victory stinger is withheld until the actual win stage is manually revealed.
+const victory={tone:'victory',title:'ENCOUNTER WON',story:'The guardian falls.',changes:[],playerAction:{tone:'critical',title:'CRITICAL HIT',roll:20,modifier:6,total:26,target:15,targetLabel:'AC',damage:40,sfx:'sword',story:'Finishing blow',changes:[]}};
+const victoryStart=played.length;const beforeVictoryDone=done;
+UI.showFeedback(victory,true,()=>done++,{...ctx,victoryKind:'elite'});o=doc.body.last;next=o.querySelector('#feedback-close');heading=o.querySelector('#feedback-title');
+advance(560);assert.equal(heading.textContent,'CRITICAL HIT');
+assert(!played.slice(victoryStart).some(x=>x?.includes('victory-')));
+advance(5000);assert.equal(done,beforeVictoryDone);
+next.onclick();assert(!played.slice(victoryStart).some(x=>x?.includes('victory-')));
+advance(110);assert.equal(heading.textContent,'ENCOUNTER WON');assert.equal(played.slice(victoryStart).filter(x=>x?.endsWith('victory-elite-v9.mp3')).length,1);
+advance(10000);assert.equal(heading.textContent,'ENCOUNTER WON');assert.equal(done,beforeVictoryDone);assert.equal(played.slice(victoryStart).filter(x=>x?.endsWith('victory-elite-v9.mp3')).length,1);
+next.onclick();assert.equal(done,beforeVictoryDone+1);
+console.log('PASS v0.9: no victory-music spoiler, actual manual win window triggers one elite cue and stays open until Continue');

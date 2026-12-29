@@ -1,7 +1,7 @@
 # The Ashen Spire
 An original D&D-inspired turn-based roguelite, independent of The Long Night campaign.
 
-**v0.8 — Heroic Milestones** makes character levels meaningful in Ashen Spire's 60-floor, five-act expedition. Earn class talents at levels 5, 9 and 13, choose feats at levels 4, 8, 12 and 16, and continue choosing specializations. The interface explains actual level rewards and your next milestone. Enemy intent is now a single action label, and longer contextual soundtracks crossfade between rooms and at playlist seams. Existing save lengths and earned progress are preserved; game progress and permanent unlocks remain local to the browser.
+**v0.9 — Arms of the Spire** expands the 60-floor expedition with repeatable equipment tempering, a deeper class-exclusive loot pool, new illustrated relics, and more rewarding elite victories. Narrative comes first in each encounter. Four original victory cues celebrate skirmishes, elites, guardians, and the summit while separate persistent Music and SFX sliders control loudness. Existing save lengths and earned progress are preserved; game progress and permanent unlocks remain local to the browser.
 
 ## Play locally
 No dependencies or build step. From the repository root:
@@ -146,3 +146,14 @@ node scripts/simulate-game.cjs 8
 - The enemy telegraph now shows only the planned action; actual dice math and outcomes remain in the action result and log.
 - Thirteen original instrumental tracks (96–120 seconds, over 22 minutes total) cover exploration, sanctuary, merchant, mysteries, treasure, physical and magical enemies, elites, and guardians. Existing soundtrack cues remain in rotating contextual playlists. 1.8-second room crossfades and 4-second playlist overlaps avoid hard cuts. Audio preferences and the mute toggle are preserved.
 - Late 60-floor guardians have been tuned to account for character power growth. The final seeded simulation produced 26/64 victories (40.6%), with no stalls; all 31 summit attempts reached level 16 and chose the final feat before entering the final gate. These are automated heuristics, not human playtest win rates.
+
+
+## v0.9 — Arms of the Spire
+
+- **Tempering:** Any equipped weapon or armor, including starting, rare, and legendary gear, can be upgraded again at subsequent runic forges. Weapon ranks add 2 damage per rank and 1 attack bonus every third rank; armor ranks add 1 AC on odd ranks and 1 physical damage reduction on even ranks. Stat previews, equipment tooltips and acquisition feedback reflect the actual new rank. Gold or Resolve costs increase with rank. Enhancement ranks belong to their equipment slots and transfer to newly equipped gear, so replacing gear never erases your investment. Ranks reset between expeditions.
+- **Elite spoils:** Elite and guardian victories present curated, distinct weapon and armor options when available, prioritize class-exclusive and high-rarity depth-appropriate gear, avoid your equipped items, and reduce recent repeats. Choose a free tempering rank instead when offered, or another reward; only one spoil is claimable. New options include 16 weapons, 8 armor pieces and 8 relics, all with individual original pixel-art icons.
+- **Narrative-first encounters:** Room descriptions appear immediately beneath the encounter heading, before artwork, intended enemy actions and choices. The single-action enemy telegraph remains intact.
+- **Audio:** Four original short musical victory cues play once when the appropriate encounter-won stage is revealed, duck the background track briefly and restore it afterward. The Volume button offers independent persistent Music and SFX sliders from 0–100%, alongside existing mute switches. Sequences still wait for explicit player input.
+- Existing 60-floor runs gain the new gear system and keep their earned items and progress. Legacy 10-, 15- and 36-floor campaigns retain their original loot and forge rules.
+- Dedicated automated tests cover repeatable rank scaling, migration, free and paid enhancement, curated loot, all 32 new artwork assets, narrative order, actual manual victory reveals, persisted audio controls and soundtrack ducking.
+- Late guardian pressure increases on floors 36, 48 and 60 while the new equipment ranks remain fully effective. The final seeded simulation produced 36/64 victories (56.3%), zero stalls, and all 39 summit attempts reached level 16 and selected the final feat. This is an automated heuristic, not measured human win rates; further hands-on balancing is encouraged.

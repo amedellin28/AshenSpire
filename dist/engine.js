@@ -105,6 +105,7 @@
       this._unlock();
       const old=this._read(RUN_KEY);
       this.run=this._valid(old)?old:null;
+      this._migrateGear();
       this._migrateProgression();
       if(this.run?.combat)this.run.combat.classState={...this._newClassState(),...this.run.combat.classState};
       // Keep metadata idempotent if an ended run survived storage failure.
@@ -131,7 +132,7 @@
       const stats=base.map((n,i)=>n+(source.races[race].bonus[i]||0)),maxHP=Math.max(14,source.classes[cls].hp+3*mod(stats[2])+(['Rogue','Wizard'].includes(cls)?3:0));
       const armor=source.classes[cls].ac+(AGILE_CASTERS.includes(cls)?1:0);
       const seed=Number.isFinite(config.seed)?config.seed>>>0:((Date.now()^Math.floor(Math.random()*4294967296))>>>0);
-      this.run={version:1,id:String(seed)+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),name:String(config.name||'Wanderer').trim().slice(0,34)||'Wanderer',race,class:cls,background,base,stats,abilityMethod:String(config.abilityMethod||'array'),level:3,xp:0,hp:maxHP,maxHP,ac:armor,baseAC:armor,resolve:10,maxResolve:10,gold:20,potions:2,corruption:0,floor:0,maxFloor:CAMPAIGN_FLOORS,difficulty:config.difficulty==='ascendant'&&this.meta.ascendantUnlocked?'ascendant':'normal',perks:{},pendingPerks:0,progressionVersion:1,featChoices:[],pendingFeats:[],levelBenefits:[],featLuckUsed:false,defeatedBosses:[],newUnlocks:[],ascendantJustUnlocked:false,phase:'route',path:[],doors:[],relics:[],equipment:{weapon:null,armor:null},pet:null,petHp:0,companions:[],companionHp:{},combat:null,room:null,log:[],seed,rng:seed||123456789,outcome:null,uses:CLASS_COMBAT[cls].uses,maxUses:CLASS_COMBAT[cls].uses,rerollUsed:false,reviveUsed:false,finalized:false,endReason:null,runEssence:0,roomsCleared:0,rewardCount:0};
+      this.run={version:1,id:String(seed)+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),name:String(config.name||'Wanderer').trim().slice(0,34)||'Wanderer',race,class:cls,background,base,stats,abilityMethod:String(config.abilityMethod||'array'),level:3,xp:0,hp:maxHP,maxHP,ac:armor,baseAC:armor,resolve:10,maxResolve:10,gold:20,potions:2,corruption:0,floor:0,maxFloor:CAMPAIGN_FLOORS,difficulty:config.difficulty==='ascendant'&&this.meta.ascendantUnlocked?'ascendant':'normal',perks:{},pendingPerks:0,progressionVersion:1,featChoices:[],pendingFeats:[],levelBenefits:[],featLuckUsed:false,defeatedBosses:[],newUnlocks:[],ascendantJustUnlocked:false,phase:'route',path:[],doors:[],relics:[],equipment:{weapon:null,armor:null},gearRanks:{weapon:0,armor:0},recentGearOffers:[],pet:null,petHp:0,companions:[],companionHp:{},combat:null,room:null,log:[],seed,rng:seed||123456789,outcome:null,uses:CLASS_COMBAT[cls].uses,maxUses:CLASS_COMBAT[cls].uses,rerollUsed:false,reviveUsed:false,finalized:false,endReason:null,runEssence:0,roomsCleared:0,rewardCount:0};
       this._forced=null;
       this._unlock();
       const starterPool=this.meta.unlockedRelics.filter(id=>this._eligibleItem(source.relics[id]));
@@ -238,7 +239,32 @@
     _stat(k){const i=C().stats.indexOf(k);return i===-1?0:mod(this.run.stats[i])}
     _relics(effect){return this.run.relics.map(id=>C().relics[id]).filter(r=>r&&r.effect===effect)}
     _bonus(effect){return this._relics(effect).reduce((n,r)=>n+(Number(r.value)||0),0)}
-    _gear(slot){return C().equipment[this.run.equipment[slot]]||{}}
+    // Upgrading a gear slot preserves the expedition's investment when equipment changes.
+    // The new system is scoped to 60-floor campaigns; shorter saved campaigns retain their original rules.
+    _gearRank(slot){return this._expanded()?whole(this.run.gearRanks?.[slot],0,999999):0}
+    _rankStats(slot,rank){return slot==='weapon'?{attack:Math.floor(rank/3),damage:2*rank}:{ac:Math.ceil(rank/2),mitigation:Math.floor(rank/2)}}
+    _scaledGear(slot,id,rank=this._gearRank(slot)){
+      const base=C().equipment[id]||{},scaled={...base};if(!rank)return scaled;
+      for(const [key,value] of Object.entries(this._rankStats(slot,rank)))scaled[key]=(base[key]||0)+value;
+      scaled.name=(base.name||(slot==='weapon'?this._class().weapon:C().items['starter-armor'].name))+' +'+rank;
+      return scaled;
+    }
+    _gear(slot){return this._scaledGear(slot,this.run.equipment[slot])}
+    _migrateGear(){
+      const r=this.run;if(!r||!this._expanded())return;
+      r.gearRanks={weapon:this._gearRank('weapon'),armor:this._gearRank('armor')};
+      r.recentGearOffers=Array.isArray(r.recentGearOffers)?r.recentGearOffers.filter(id=>C().equipment[id]).slice(-8):[];
+      r.ac=r.baseAC+(this._gear('armor').ac||0);
+      // A saved forge from an earlier version promises a replacement, not an enhancement.
+      // Rebuild its stock deterministically using the new system; do not advance its RNG.
+      if(r.phase==='event'&&r.room?.kind==='forge'&&!r.room.forgeOffers?.weapon?.enhance)this._buildForgeOffers();
+    }
+    _enhance(slot,rank){
+      const r=this.run;if(!this._expanded()||!['weapon','armor'].includes(slot)||rank!==this._gearRank(slot)+1)return false;
+      r.gearRanks={...(r.gearRanks||{}),[slot]:rank};
+      r.ac=r.baseAC+(this._gear('armor').ac||0);this._refreshUses();
+      this._log('Tempered '+(this._gear(slot).name||slot)+'.');return true;
+    }
     _strain(){const c=this.run.corruption;return c>=70?2:c>=40?1:0}
     _perkAllowed(key){const p=PERKS[key];return !!p&&(!p.expandedOnly||this._expanded())&&(!p.minLevel||this.run.level>=p.minLevel)}
     _perkRank(key){return this._perkAllowed(key)?whole(this.run?.perks?.[key],0,PERKS[key].maxRank):0}
@@ -246,27 +272,37 @@
     _dmgBonus(){return (this._modern()?Math.floor((this.run.level-3)/3):0)+this._bonus('bonusDamage')+this._bonus('cursePower')+(this._gear('weapon').damage||0)+this._perkRank('power')}
     // A single item contract is shared by inventory, choices and acquisition feedback.
     // Derived numbers are previews only: these helpers never advance the run RNG.
-    _itemInfo(kind,id,quantity){
+    _itemInfo(kind,id,quantity,rankOverride){
       const r=this.run,c=C(),k=this._class(),rows=(...pairs)=>pairs.map(([label,value])=>({label,value:String(value)}));
       const itemQuantity=quantity===undefined?{}:{quantity};
       if(kind==='gear'||kind==='weapon'||kind==='armor'){
         const g=c.equipment[id],slot=g?.slot||kind;
         if(!['weapon','armor'].includes(slot))return null;
         const current=this._gear(slot),isWeapon=slot==='weapon',starterId=isWeapon?'starter-'+r.class.toLowerCase():'starter-armor';
-        const start=isWeapon?{name:k.weapon,desc:'Your class’s starting weapon. Standard attacks use '+k.stat+'; no additional equipment attack or damage bonus.',rarity:'Common',art:k.weaponArt}:c.items['starter-armor'];
-        const data=g||start;
+        const start=isWeapon?{name:k.weapon,desc:'Your class’s starting weapon. Standard attacks use '+k.stat+'; its untempered equipment hit and damage bonuses are zero.',rarity:'Common',art:k.weaponArt}:c.items['starter-armor'];
+        const rank=this._expanded()?(rankOverride??this._gearRank(slot)):0,enhancement=rankOverride!==undefined&&rank>this._gearRank(slot);
+        const effective=this._scaledGear(slot,id,rank),data={...(g||start),...effective};
         const name=current.name||(isWeapon?k.weapon:c.items['starter-armor'].name);
-        const statDamage=Math.max(1,this._stat(k.stat)),attack=(g?.attack||0),damage=(g?.damage||0),ac=(g?.ac||0);
+        const statDamage=Math.max(1,this._stat(k.stat)),attack=(effective.attack||0),damage=(effective.damage||0),ac=(effective.ac||0),mitigation=effective.mitigation||0;
         const hit=this._attackBonus()-(current.attack||0)+attack;
         const dmg=statDamage+this._dmgBonus()-(current.damage||0)+damage;
         const armor=r.baseAC+ac;
         const stats=isWeapon?rows(['Equipment hit bonus',signed(attack)],['Equipment damage bonus',signed(damage)],['Attack roll','d20 '+signed(hit)],['Attack damage','1d8 '+signed(dmg)],['Attack ability',k.stat]):rows(['Base AC',r.baseAC],['Equipment AC bonus',signed(ac)],['Total armor class',armor]);
+        if(this._expanded()){
+          stats.push(...rows(['Forge rank','+'+rank]));
+          if(!isWeapon)stats.push(...rows(['Attack damage reduction',mitigation]));
+        }
         if(g?.classPower)stats.push(...rows(['Class ability damage',signed(g.classPower)]));
         if(g?.classUses)stats.push(...rows(['Class uses per encounter',signed(g.classUses)]));
         if(g?.tacticCost)stats.push(...rows(['Technique resolve cost',signed(g.tacticCost)]));
         if(this._exclusive(g))stats.push(...rows(['Exclusive to',g.classOnly||g.class||g.classes.join(', ')]));
-        const compare=isWeapon?rows(['Replaces',name],['Hit bonus change',signed(attack-(current.attack||0))],['Damage bonus change',signed(damage-(current.damage||0))]):rows(['Replaces',name],['AC change',signed(ac-(current.ac||0))]);
-        return {...data,id:g?id:starterId,kind:slot,slot,stats,...(g&&id!==r.equipment?.[slot]?{compare}:{}),...itemQuantity};
+        const delta=(label,value,invert=false)=>({label,value:signed(value),tone:value===0?'neutral':(invert?-value:value)>0?'gain':'loss'});
+        const compare=[{label:enhancement?'Tempering':'Replaces',value:name},...(isWeapon?[delta('Hit bonus change',attack-(current.attack||0)),delta('Damage bonus change',damage-(current.damage||0))]:[delta('AC change',ac-(current.ac||0))])];
+        if(!isWeapon&&this._expanded())compare.push(delta('Damage reduction change',mitigation-(current.mitigation||0)));
+        if(this._expanded())for(const [key,label] of [['classPower','Class ability damage change'],['classUses','Class uses change'],['tacticCost','Technique resolve cost change']])if(g?.[key]||current[key])compare.push(delta(label,(g?.[key]||0)-(current[key]||0),key==='tacticCost'));
+        if(enhancement)compare.push(delta('Forge rank change',rank-this._gearRank(slot)));
+        if(rank)data.desc=(g||start).desc+' Tempering +'+rank+' adds '+(isWeapon?signed(this._rankStats(slot,rank).damage)+' damage and '+signed(this._rankStats(slot,rank).attack)+' hit':signed(this._rankStats(slot,rank).ac)+' AC and '+this._rankStats(slot,rank).mitigation+' attack damage reduction')+'. Your forge rank carries over to new '+(isWeapon?'weapons':'armor')+'.';
+        return {...data,id:g?id:starterId,kind:slot,slot,stats,...(this._expanded()?{enhancementRank:rank}:{}),...(enhancement?{enhancement:true}:{}),...((g&&id!==r.equipment?.[slot])||enhancement?{compare}:{}),...itemQuantity};
       }
       if(kind==='relic'){
         const data=c.relics[id];if(!data)return null;
@@ -290,14 +326,14 @@
       return {...p,id:'summon',kind:'summon',rarity:'Ally',desc:'A temporary ally that attacks after you and can draw hostile strikes. Disappears at 0 HP or when its rounds expire.',stats:[['Maximum HP',p.maxHP],['Armor class',p.ac||12],['Attack roll','d20 '+signed(5+scale+(s.inspired?2:0)+(s.anthem?2:0))],['Damage on hit',p.damage+this._allyDamageBonus('summon')+scale+(s.mark?2:0)+(s.anthem?this._anthemDamage():0)],['Rounds remaining',p.turns]].map(([label,value])=>({label,value:String(value)}))};
     }
     _itemSnapshot(){
-      const r=this.run;return {relics:[...r.relics],weapon:r.equipment?.weapon,armor:r.equipment?.armor,pet:r.pet,companions:[...r.companions],potions:r.potions,gold:r.gold};
+      const r=this.run;return {relics:[...r.relics],weapon:r.equipment?.weapon,armor:r.equipment?.armor,gearRanks:{weapon:this._gearRank('weapon'),armor:this._gearRank('armor')},pet:r.pet,companions:[...r.companions],potions:r.potions,gold:r.gold};
     }
     _acquisitions(before,phase,selected){
       const r=this.run,found=[];
       for(const id of r.relics)if(!before.relics.includes(id))found.push(this._itemInfo('relic',id));
-      for(const slot of ['weapon','armor'])if(r.equipment?.[slot]&&r.equipment[slot]!==before[slot]){
+      for(const slot of ['weapon','armor'])if(r.equipment?.[slot]&&r.equipment[slot]!==before[slot]||this._gearRank(slot)>(before.gearRanks?.[slot]||0)){
         // The selected card's comparison is against the old equipment, not the new slot.
-        const gear=this._itemInfo(slot,r.equipment[slot]);if(selected?.item?.id===gear.id)gear.compare=selected.item.compare;found.push(gear);
+        const gear=this._itemInfo(slot,r.equipment[slot]);if(selected?.item?.id===gear.id)gear.compare=selected.item.compare;if(this._gearRank(slot)>(before.gearRanks?.[slot]||0))gear.enhancement=true;found.push(gear);
       }
       if(r.pet&&r.pet!==before.pet)found.push(this._itemInfo('pet',r.pet));
       for(const id of r.companions)if(!before.companions.includes(id))found.push(this._itemInfo('companion',id));
@@ -410,9 +446,9 @@
         const within=(floor-1)%12,act=Math.floor((floor-1)/12),boss=e.kind==='boss',elite=e.kind==='elite';
         // Content supplies the act's baseline; progression within each act builds pressure
         // without multiplying late HP or making the last floors' armor unhittable.
-        const growth=Math.max(0,floor-(e.minFloor||1)),hp=e.hp+(boss?(this._expanded()?[9,47,100,160,205]:[20,64,130,145,170])[act]:Math.min(18,growth)+Math.floor(within/3)*(elite?3:2)+act*(elite?20:15));
+        const growth=Math.max(0,floor-(e.minFloor||1)),hp=e.hp+(boss?(this._expanded()?[9,47,130,205,270]:[20,64,130,145,170])[act]:Math.min(18,growth)+Math.floor(within/3)*(elite?3:2)+act*(elite?20:15));
         // Boss pressure rises by act without erasing accuracy and armor choices.
-        // The two expanded endgame guardians withstand the extra feats and talents. Legacy campaigns keep their tuning.
+        // The upper three guardians withstand increasingly tempered weapons. Early acts and legacy campaigns keep their tuning.
         const bossArmor=Math.min(4,act+1),bossAttack=Math.min(6,act*2+2)+(this._expanded()?(act<3?-1:1):0);
         return {hp:Math.ceil(hp*(asc?1.2:1)),ac:e.ac+(boss?bossArmor:Math.floor(within/7)+Math.floor(act/2))+(asc?1:0),attack:e.attack+(boss?bossAttack:Math.floor(within/5)+act+1)+(asc?1:0),die:e.die};
       }
@@ -424,7 +460,7 @@
     _doorInfo(kind){
       return ({
         combat:{risk:'Moderate',rewardHint:'Victory grants gold, XP and a choice of spoils.'},
-        elite:{risk:'High',rewardHint:'Greater gold and XP; up to two relic offers and gear.'},
+        elite:{risk:'High',rewardHint:this._expanded()?'Greater gold and XP; high-quality gear, relics and a free tempering option.':'Greater gold and XP; up to two relic offers and gear.'},
         boss:{risk:'Extreme',rewardHint:'Defeat the milestone guardian to advance; non-final wins restore resources and grant spoils.'},
         event:{risk:'Unknown',rewardHint:'A narrative choice or ability check with uncertain outcomes.'},
         merchant:{risk:'Low',rewardHint:'Spend gold on equipment, supplies, relics or allies.'},
@@ -432,7 +468,7 @@
         treasure:{risk:'Low',rewardHint:'Choose a relic, equipment, supplies or gold without combat.'},
         trap:{risk:'Moderate',rewardHint:'Test your abilities for supplies or gold, or take a safe detour.'},
         shrine:{risk:'Low',rewardHint:'Trade resources for recovery, resolve or purification.'},
-        forge:{risk:'Low',rewardHint:'Trade resources for an equipment upgrade or salvage materials.'},
+        forge:{risk:'Low',rewardHint:this._expanded()?'Spend resources to temper your equipped weapon or armor again, or salvage materials.':'Trade resources for an equipment upgrade or salvage materials.'},
         camp:{risk:'Low',rewardHint:'Heal your party, replenish supplies or meet a potential ally.'},
         rift:{risk:'High',rewardHint:'Risk injury or corruption for a relic, gold or experience; refusal is safe.'},
         library:{risk:'Variable',rewardHint:'Study forgotten knowledge, improve ability scores or gain experience.'},
@@ -464,7 +500,7 @@
         if(e){door.label=kind==='boss'?e.name:conf.label+' · '+e.name;door.desc=(kind==='boss'?'Milestone guardian · ':'')+this._enemyDescription(id);door.art=e.art||conf.art;door.enemyPreview=this._enemyStats(id,floor)}
       }else if(EVENT_KINDS.includes(kind)){
         const e=this._roomEvent(kind,floor,avoidVault);
-        if(e){door.eventId=e.id;door.label=e.title;door.desc=e.preview||e.story.split(/(?<=[.!?])\s+/).slice(0,2).join(' ');door.art=e.art||conf.art}
+        if(e){door.eventId=e.id;door.label=e.title;door.desc=this._expanded()&&e.id==='forge-ember-anvil'?'An unattended anvil can temper your equipped weapon or armor, even if it has already been tempered.':e.preview||e.story.split(/(?<=[.!?])\s+/).slice(0,2).join(' ');door.art=e.art||conf.art}
       }
       return door;
     }
@@ -539,7 +575,7 @@
       const key=pattern[(b.turn-1)%pattern.length];b.intentKey=key;
       // Persist the exact advertised intent; crossing the phase threshold mid-turn does not alter it.
       const act=this._modern()?Math.floor((r.floor-1)/12):0;
-      const attack=b.attack+(key==='heavy'?1:0)+(enraged?1:0),bonus=2+(key==='heavy'?3:0)+(enraged?2:0)+(this._modern()?act+1+(boss?act*2+2:0):0)+(this._expanded()&&boss&&act===4?1:0);
+      const attack=b.attack+(key==='heavy'?1:0)+(enraged?1:0),bonus=2+(key==='heavy'?3:0)+(enraged?2:0)+(this._modern()?act+1+(boss?act*2+2:0):0)+(this._expanded()&&boss?(act>=2?2:0)+(act===4?1:0):0);
       const resolveDrain=(boss?3:2)+(this._modern()&&boss&&act>0?1:0),corruptionGain=(boss?6:4)+(enraged?2:0)+(this._modern()?act:0),exhaustedDamage=(boss?5:3)+(this._modern()?act*(boss?2:1):0);
       b.intentProfile={key,attack,bonus,resolveDrain,corruptionGain,exhaustedDamage,enraged};
       const prefix=enraged?'Enraged · ':'',flavor=e.intentNames?.[key];
@@ -553,7 +589,7 @@
     }
     _heroAC(){return this.run.ac+(this.run.race==='Goblin'&&!this._classState().goblinEscape?3:0)}
     _guardBonus(){return 4+this._bonus('bonusGuard')+(this._hasFeat('defensive-duelist')?2:0)}
-    _mitigate(n,key,guard){const race=this.run.race;return Math.max(0,n-(race==='Dwarf'&&key==='heavy'?2:0)-(race==='Stoneblood'&&guard?1:0)-(guard&&this._hasFeat('defensive-duelist')?1:0)-(guard&&this._hasFeature('uncanny-evasion')?2:0));
+    _mitigate(n,key,guard){const race=this.run.race;return Math.max(0,n-(race==='Dwarf'&&key==='heavy'?2:0)-(race==='Stoneblood'&&guard?1:0)-(guard&&this._hasFeat('defensive-duelist')?1:0)-(guard&&this._hasFeature('uncanny-evasion')?2:0)-(this._gear('armor').mitigation||0));
     }
     _enemyTargets(preview=false){
       const r=this.run,b=r.combat,allies=[];
@@ -610,12 +646,13 @@
       const result={tone,title,story,changes:[]};if(roll)Object.assign(result,{roll:roll.roll,modifier:roll.modifier,total:roll.total,target:roll.target,targetLabel:roll.targetLabel,forced:roll.forced,override:roll.override,reroll:roll.reroll,rule:roll.rule,naturalRule:roll.rule,passed:roll.ok});
       return result;
     }
-    _before(){const r=this.run;return {hp:r.hp,maxHP:r.maxHP,resolve:r.resolve,maxResolve:r.maxResolve,gold:r.gold,potions:r.potions,corruption:r.corruption,xp:r.xp,level:r.level,stats:[...r.stats],ac:r.ac,uses:r.uses,maxUses:r.maxUses,attackBonus:this._attackBonus(),damageBonus:this._dmgBonus(),pet:r.pet,petHp:r.petHp,companionHp:{...r.companionHp},companions:r.companions.length,relics:r.relics.length,enemy:r.combat?.id,enemyHP:r.combat?.hp,enemyName:r.combat?.name,summon:r.combat?.summon?.name,summonHp:r.combat?.summon?.hp,racialSurvived:!!r.racialSurvived,classResource:this._classResource(),classStatus:r.combat?this._classView()?.status.map(x=>x.name):[]}}
+    _before(){const r=this.run;return {hp:r.hp,maxHP:r.maxHP,resolve:r.resolve,maxResolve:r.maxResolve,gold:r.gold,potions:r.potions,corruption:r.corruption,xp:r.xp,level:r.level,stats:[...r.stats],ac:r.ac,uses:r.uses,maxUses:r.maxUses,attackBonus:this._attackBonus(),damageBonus:this._dmgBonus(),gearRanks:{weapon:this._gearRank('weapon'),armor:this._gearRank('armor')},mitigation:this._gear('armor').mitigation||0,pet:r.pet,petHp:r.petHp,companionHp:{...r.companionHp},companions:r.companions.length,relics:r.relics.length,enemy:r.combat?.id,enemyHP:r.combat?.hp,enemyName:r.combat?.name,summon:r.combat?.summon?.name,summonHp:r.combat?.summon?.hp,racialSurvived:!!r.racialSurvived,classResource:this._classResource(),classStatus:r.combat?this._classView()?.status.map(x=>x.name):[]}}
     _changes(before,killed){
       const r=this.run,fields=[['hp','HP'],['maxHP','Max HP'],['resolve','Resolve'],['maxResolve','Max resolve'],['gold','Gold'],['potions','Draughts'],['corruption','Corruption'],['xp','XP'],['level','Level'],['ac','Armor'],['uses','Ability uses'],['maxUses','Max ability uses'],['companions','Companions'],['relics','Relics']],out=[];
       for(const [k,label] of fields){let now=Array.isArray(r[k])?r[k].length:r[k],diff=now-before[k];if(Number.isFinite(diff)&&diff!==0)out.push({label,value:signed(diff),tone:(k==='corruption'?diff<0:diff>0)?'gain':'loss'})}
       if(before.stats)for(let i=0;i<r.stats.length;i++){const n=r.stats[i]-before.stats[i];if(n)out.push({label:C().stats[i],value:signed(n),tone:n>0?'gain':'loss'})}
-      for(const [label,value] of [['Attack bonus',this._attackBonus()-before.attackBonus],['Damage bonus',this._dmgBonus()-before.damageBonus]])if(Number.isFinite(value)&&value!==0)out.push({label,value:signed(value),tone:value>0?'gain':'loss'});
+      for(const [label,value] of [['Attack bonus',this._attackBonus()-before.attackBonus],['Damage bonus',this._dmgBonus()-before.damageBonus],['Damage reduction',(this._gear('armor').mitigation||0)-before.mitigation]])if(Number.isFinite(value)&&value!==0)out.push({label,value:signed(value),tone:value>0?'gain':'loss'});
+      for(const slot of ['weapon','armor']){const diff=this._gearRank(slot)-(before.gearRanks?.[slot]||0);if(diff)out.push({label:slot==='weapon'?'Weapon forge rank':'Armor forge rank',value:signed(diff),tone:diff>0?'gain':'loss'})}
       if(!before.racialSurvived&&r.racialSurvived)out.push({label:'Relentless Endurance',value:'Survived at 1 HP',tone:'gain'});
       if(before.enemy){const hp=r.combat?.id===before.enemy?r.combat.hp:killed===before.enemy?0:null;if(hp!==null&&Number.isFinite(before.enemyHP)&&hp!==before.enemyHP)out.unshift({label:before.enemyName+' HP',value:signed(hp-before.enemyHP),tone:hp<before.enemyHP?'gain':'loss'})}
       if(r.pet===before.pet&&r.pet){const n=r.petHp-before.petHp;if(n)out.push({label:C().pets[r.pet].name+' HP',value:signed(n),tone:n>0?'gain':'loss'})}
@@ -933,21 +970,36 @@
       if(r.hp<=0){this._finish('defeat','You fall to '+b.name+'.');return {...result,tone:'failure',title:'EXPEDITION ENDED',story:result.story+' '+r.endReason}}
       return result;
     }
-    _relicOffer(n=1,rare=false,preferClass=false){
+    _relicOffer(n=1,rare=false,preferClass=false,elite=false){
       const r=this.run,rel=C().relics,pool=vals(rel).filter(id=>this._eligibleItem(rel[id])&&!r.relics.includes(id)&&this._depthMin(rel[id])<=r.floor&&(!/legendary/i.test(rel[id].rarity)||r.floor>=(this._modern()?12:5)));
       const picks=[];
       if(n>0&&preferClass&&this._modern()){
-        const start=this._pick(pool.filter(id=>this._exclusive(rel[id])));
+        const matching=pool.filter(id=>this._exclusive(rel[id])),strong=elite?matching.filter(id=>rel[id].elitePreferred||/rare|legendary/i.test(rel[id].rarity)):[];
+        const start=this._pick(strong.length?strong:matching);
         if(start)picks.push(start);
       }
       if(rare&&picks.length<n&&this._progression()){
-        const first=this._pick(pool.filter(id=>!picks.includes(id)&&/rare|legendary/i.test(rel[id].rarity)));
+        const quality=pool.filter(id=>!picks.includes(id)&&/rare|legendary/i.test(rel[id].rarity)),newElite=elite?quality.filter(id=>rel[id].elitePreferred):[];
+        const first=this._pick(newElite.length&&this._rng()<.6?newElite:quality);
         if(first)picks.push(first);
       }
       return [...picks,...this._sample(pool.filter(id=>!picks.includes(id)),n-picks.length)];
     }
-    _equipmentOffer(n=1,preferClass=false){
-      const r=this.run,data=C().equipment,pool=vals(data).filter(id=>this._eligibleItem(data[id])&&!Object.values(r.equipment).includes(id)&&this._depthMin(data[id])<=r.floor);
+    _equipmentOffer(n=1,preferClass=false,opts={}){
+      const r=this.run,data=C().equipment,pool=vals(data).filter(id=>this._eligibleItem(data[id])&&!Object.values(r.equipment).includes(id)&&this._depthMin(data[id])<=r.floor&&(!opts.slot||data[id].slot===opts.slot)&&!(opts.exclude||[]).includes(id));
+      if(this._expanded()&&opts.curated){
+        const picks=[],recent=r.recentGearOffers||[];
+        while(picks.length<n){
+          let choices=pool.filter(id=>!picks.includes(id));if(!choices.length)break;
+          // Elite loot prioritizes quality. Rotate the fresh options within that tier.
+          if(opts.elite){const strong=choices.filter(id=>data[id].elitePreferred||/rare|legendary/i.test(data[id].rarity));if(strong.length)choices=strong;}
+          const fresh=choices.filter(id=>!recent.includes(id));if(fresh.length)choices=fresh;
+          if(preferClass&&picks.length===0){const exclusive=choices.filter(id=>this._exclusive(data[id]));if(exclusive.length)choices=exclusive;}
+          if(opts.elite){const better=choices.filter(id=>{const d=data[id],cur=C().equipment[r.equipment[d.slot]]||{};return ['attack','damage','ac','classPower','classUses','tacticCost'].some(k=>((d[k]||0)-(cur[k]||0))*(k==='tacticCost'?-1:1)>0);});if(better.length)choices=better;}
+          picks.push(this._pick(choices));
+        }
+        return picks;
+      }
       const first=preferClass&&n>0&&this._modern()?this._pick(pool.filter(id=>this._exclusive(data[id]))):null;
       return first?[first,...this._sample(pool.filter(id=>id!==first),n-1)]:this._sample(pool,n);
     }
@@ -956,6 +1008,7 @@
       // Periodic rewards, elites, treasure and bosses intentionally favor a
       // class item if the current depth has any unowned matching item.
       r.rewardCount=(r.rewardCount||0)+1;
+      if(this._expanded())return this._prepareExpandedReward(kind);
       const classRelicReady=this._modern()&&vals(C().relics).some(id=>this._exclusive(C().relics[id])&&this._eligibleItem(C().relics[id])&&!r.relics.includes(id)&&this._depthMin(C().relics[id])<=r.floor);
       const classGearReady=this._modern()&&vals(C().equipment).some(id=>this._exclusive(C().equipment[id])&&this._eligibleItem(C().equipment[id])&&!Object.values(r.equipment).includes(id)&&this._depthMin(C().equipment[id])<=r.floor);
       const preferClass=(classRelicReady||classGearReady)&&(['elite','boss','treasure'].includes(kind)||r.rewardCount%3===1);
@@ -967,11 +1020,34 @@
       if(kind==='normal'||kind==='treasure')picks.push({id:'reward-gold',kind:'gold',key:'gold'});
       r.reward={kind,picks};if(kind!=='treasure')r.phase='reward';
     }
+    _prepareExpandedReward(kind){
+      const r=this.run,picks=[],elite=kind==='elite'||kind==='boss',treasure=kind==='treasure',valuable=elite||treasure;
+      const classRelicReady=vals(C().relics).some(id=>this._exclusive(C().relics[id])&&this._eligibleItem(C().relics[id])&&!r.relics.includes(id)&&this._depthMin(C().relics[id])<=r.floor);
+      const classGearReady=vals(C().equipment).some(id=>this._exclusive(C().equipment[id])&&this._eligibleItem(C().equipment[id])&&!Object.values(r.equipment).includes(id)&&this._depthMin(C().equipment[id])<=r.floor);
+      const preferClass=(classRelicReady||classGearReady)&&(valuable||r.rewardCount%3===1);
+      const relicN=kind==='boss'||treasure?2:elite?1:((preferClass&&classRelicReady)||this._rng()<.17?1:0);
+      const relics=this._relicOffer(relicN,elite,preferClass,elite);
+      for(const id of relics)picks.push({id:'reward-relic-'+id,kind:'relic',key:id});
+      const curated={curated:true,elite},gear=[];
+      if(valuable){
+        // Offer different slots instead of two competing weapons or suits of armor.
+        for(const slot of ['weapon','armor'])gear.push(...this._equipmentOffer(1,preferClass,{...curated,slot}));
+        if(gear.length<2)gear.push(...this._equipmentOffer(2-gear.length,preferClass,{...curated,exclude:gear}));
+      }else if(preferClass||this._rng()<.5)gear.push(...this._equipmentOffer(1,preferClass&&!relics.some(id=>this._exclusive(C().relics[id])),curated));
+      for(const id of gear)picks.push({id:'reward-gear-'+id,kind:'gear',key:id});
+      r.recentGearOffers=[...(r.recentGearOffers||[]),...gear].slice(-8);
+      const slots=kind==='boss'?['weapon','armor']:elite?[this._pick(['weapon','armor'])]:(treasure&&this._rng()<.4)?[this._pick(['weapon','armor'])]:[];
+      for(const slot of slots)picks.push({id:'reward-enhance-'+slot,kind:'enhance',key:slot,rank:this._gearRank(slot)+1});
+      picks.push({id:'reward-supplies',kind:'supplies',key:'supplies'});
+      if(kind==='normal'||treasure)picks.push({id:'reward-gold',kind:'gold',key:'gold'});
+      r.reward={kind,picks};if(!treasure)r.phase='reward';
+    }
     _rewardOptions(){
-      const r=this.run;let list=(r.reward?.picks||[]).filter(p=>p.kind==='relic'?this._eligibleItem(C().relics[p.key]):p.kind==='gear'?this._eligibleItem(C().equipment[p.key]):true).map(p=>{
-        const info=this._itemInfo(p.kind,p.key,p.kind==='gold'?12:p.kind==='supplies'?1:undefined),extra={item:info,art:info?.art};
+      const r=this.run;let list=(r.reward?.picks||[]).filter(p=>p.kind==='relic'?this._eligibleItem(C().relics[p.key]):p.kind==='gear'?this._eligibleItem(C().equipment[p.key])&&(!this._expanded()||!Object.values(r.equipment).includes(p.key)):p.kind==='enhance'?this._expanded()&&['weapon','armor'].includes(p.key)&&p.rank===this._gearRank(p.key)+1:true).map(p=>{
+        const info=p.kind==='enhance'?this._itemInfo(p.key,r.equipment[p.key],undefined,p.rank):this._itemInfo(p.kind,p.key,p.kind==='gold'?12:p.kind==='supplies'?1:undefined),extra={item:info,art:info?.art};
         if(p.kind==='relic'){const x=C().relics[p.key];return item(p.id,x.name,x.desc,'Relic · '+x.rarity+(this._exclusive(x)?' · '+r.class:'') ,false,extra)}
-        if(p.kind==='gear'){const x=C().equipment[p.key];return item(p.id,x.name,x.desc+' · replaces your '+x.slot+' equipment.','Equipment · '+x.rarity+(this._exclusive(x)?' · '+r.class:'') ,false,extra)}
+        if(p.kind==='gear'){const x=C().equipment[p.key];return item(p.id,info.name,info.desc+' · replaces your '+x.slot+' equipment.','Equipment · '+x.rarity+(this._exclusive(x)?' · '+r.class:'') ,false,extra)}
+        if(p.kind==='enhance')return item(p.id,'Temper '+p.key+' · '+info.name,info.desc+' Choose this reward to raise your forge rank without paying gold.','Enhancement · +'+p.rank,false,extra);
         if(p.kind==='supplies')return item(p.id,'Take supplies','Gain 1 healing draught and restore 2 HP.','Supplies',false,extra);
         return item(p.id,'Take coin pouch','Gain 12 gold.','Gold',false,extra);
       });
@@ -981,7 +1057,8 @@
       const r=this.run,p=r.reward?.picks.find(o=>o.id===id);let story='You leave the remaining rewards behind.',title='CONTINUE CLIMBING';
       if(p){
         if(p.kind==='relic'){this._addRelic(p.key);title='RELIC ACQUIRED';story=C().relics[p.key].name+' hums with borrowed power. '+C().relics[p.key].desc;}
-        if(p.kind==='gear'){this._equip(p.key);title='EQUIPMENT ACQUIRED';story='You equip '+C().equipment[p.key].name+'. '+C().equipment[p.key].desc;}
+        if(p.kind==='gear'){this._equip(p.key);title='EQUIPMENT ACQUIRED';story='You equip '+this._gear(C().equipment[p.key].slot).name+'. '+C().equipment[p.key].desc;}
+        if(p.kind==='enhance'){if(!this._enhance(p.key,p.rank))return null;title='EQUIPMENT TEMPERED';story='You forge the spoils into '+this._gear(p.key).name+'. Your '+p.key+' rank rises to +'+p.rank+' and carries over to future equipment.';}
         if(p.kind==='supplies'){r.potions++;this._hp(2);title='SUPPLIES FOUND';story='You gather a healing draught and tend your wounds.'}
         if(p.kind==='gold'){this._gold(12);title='COIN POUCH FOUND';story='You take the pouch of gold.'}
       }
@@ -995,14 +1072,14 @@
     _shop(){
       const r=this.run,stock=[],prices=this._shopPrices();
       for(const id of this._relicOffer(1,false,true)){const rel=C().relics[id];stock.push({id:'buy-relic-'+id,kind:'relic',key:id,price:/rare|legendary/i.test(rel.rarity)?prices.rare:prices.relic})}
-      for(const id of this._equipmentOffer(2,true))stock.push({id:'buy-gear-'+id,kind:'gear',key:id,price:Math.max(1,Math.ceil((C().equipment[id].price||18)*prices.gearMultiplier))});
+      for(const id of this._equipmentOffer(2,true,{curated:this._expanded()}))stock.push({id:'buy-gear-'+id,kind:'gear',key:id,price:Math.max(1,Math.ceil((C().equipment[id].price||18)*prices.gearMultiplier))});
       const pet=this._pick(vals(C().pets).filter(id=>id!==r.pet&&this._atDepth(C().pets[id],r.floor)));if(pet)stock.push({id:'buy-pet-'+pet,kind:'pet',key:pet,price:prices.pet});
       if(r.companions.length<2){const co=this._pick(vals(C().companions).filter(id=>!r.companions.includes(id)&&this._atDepth(C().companions[id],r.floor)));if(co)stock.push({id:'buy-companion-'+co,kind:'companion',key:co,price:prices.companion})}
       r.shop={stock,potions:3};
     }
     _shopOptions(){
       const r=this.run,prices=this._shopPrices(),draught=this._itemInfo('draught','draught',1),list=[item('buy-potion','Healing draught',prices.potion+' gold · Restore '+this._draughtRange()+' HP when used in combat or on the road.',prices.potion+' Gold',r.gold<prices.potion||r.shop.potions<=0,{item:draught,art:draught.art}),item('buy-heal','Merchant’s field treatment',prices.heal+' gold · Restore up to 10 HP, once per visit.',prices.heal+' Gold',r.gold<prices.heal||r.hp>=r.maxHP||r.shop.healed)];
-      for(const s of r.shop.stock){if(s.kind==='relic'&&!this._eligibleItem(C().relics[s.key])||s.kind==='gear'&&!this._eligibleItem(C().equipment[s.key])||s.kind==='pet'&&!this._atDepth(C().pets[s.key],r.floor)||s.kind==='companion'&&!this._atDepth(C().companions[s.key],r.floor))continue;const info=this._itemInfo(s.kind,s.key);if(info)list.push(item(s.id,info.name,s.price+' gold · '+info.desc+(s.kind==='pet'&&r.pet?' · replaces your active pet.':''),s.price+' Gold',r.gold<s.price||(s.kind==='companion'&&r.companions.length>=2),{item:info,art:info.art,price:s.price}))}
+      for(const s of r.shop.stock){if(s.kind==='relic'&&!this._eligibleItem(C().relics[s.key])||s.kind==='gear'&&(!this._eligibleItem(C().equipment[s.key])||this._expanded()&&Object.values(r.equipment).includes(s.key))||s.kind==='pet'&&!this._atDepth(C().pets[s.key],r.floor)||s.kind==='companion'&&!this._atDepth(C().companions[s.key],r.floor))continue;const info=this._itemInfo(s.kind,s.key);if(info)list.push(item(s.id,info.name,s.price+' gold · '+info.desc+(s.kind==='pet'&&r.pet?' · replaces your active pet.':''),s.price+' Gold',r.gold<s.price||(s.kind==='companion'&&r.companions.length>=2),{item:info,art:info.art,price:s.price}))}
       list.push(item('continue','Leave the bazaar','Return to the branching passages.','Leave'));return list;
     }
     _shopAct(id){
@@ -1012,7 +1089,7 @@
       const s=r.shop.stock.find(x=>x.id===id);if(!s)return this._result('choice','NO TRADE','The offer is gone.');
       this._gold(-s.price);r.shop.stock=r.shop.stock.filter(x=>x.id!==id);
       if(s.kind==='relic'){this._addRelic(s.key);return this._result('success','RELIC PURCHASED','You acquire '+C().relics[s.key].name+'.')}
-      if(s.kind==='gear'){this._equip(s.key);return this._result('success','EQUIPMENT PURCHASED','You equip '+C().equipment[s.key].name+'.')}
+      if(s.kind==='gear'){this._equip(s.key);return this._result('success','EQUIPMENT PURCHASED','You equip '+this._gear(C().equipment[s.key].slot).name+'.')}
       if(s.kind==='pet'){this._pet(s.key);return this._result('success','PET RECRUITED',C().pets[s.key].name+' joins your expedition.')}
       this._companion(s.key);return this._result('success','COMPANION RECRUITED',C().companions[s.key].name+' joins your expedition.');
     }
@@ -1026,6 +1103,14 @@
     }
     _buildForgeOffers(){
       const r=this.run,stock={};
+      if(this._expanded()){
+        const act=Math.max(0,Math.floor((r.floor-1)/12));
+        for(const slot of ['weapon','armor']){
+          const rank=this._gearRank(slot);
+          stock[slot]={enhance:true,slot,id:r.equipment[slot]||null,rank:rank+1,price:12+8*rank+4*act,resolvePrice:Math.min(9,5+Math.floor(rank/2))};
+        }
+        r.room.forgeOffers=stock;return;
+      }
       for(const slot of ['weapon','armor']){
         const ids=vals(C().equipment).filter(id=>this._forgeUpgrade(slot,id)),
           preferred=ids.filter(id=>this._exclusive(C().equipment[id]));
@@ -1037,6 +1122,14 @@
     _eventOption(o){
       if(!o?.forgeSlot)return o;
       const offered=this.run.room?.forgeOffers?.[o.forgeSlot];
+      if(this._expanded()){
+        const slot=o.forgeSlot,rank=this._gearRank(slot)+1;
+        if(!offered?.enhance||offered.rank!==rank)return {...o,description:'The forge is cold. Salvage or leave instead.',unavailable:true};
+        const info=this._itemInfo(slot,this.run.equipment[slot],undefined,rank),resolve=Number.isFinite(o.forgeResolve),resource=resolve?'resolve':'gold',cost=resolve?offered.resolvePrice:offered.price;
+        return {...o,label:'Temper '+slot+' · '+info.name,description:'Spend '+cost+' '+resource+'. '+info.desc,
+          tag:'Forge · '+cost+' '+resource,item:info,art:info.art,
+          effect:{enhance:{slot,rank},[resource]:-cost,story:'The forge tempers your '+slot+' to '+info.name+'. Its forge rank rises to +'+rank+' and carries over to future equipment.'}};
+      }
       if(!offered||!this._forgeUpgrade(o.forgeSlot,offered.id)){
         return {...o,description:'No genuine upgrade for your current equipment is available. Salvage or leave instead.',unavailable:true};
       }
@@ -1086,6 +1179,7 @@
       if(Number.isFinite(e.xp))this._xp(e.xp);
       if(e.relic){const id=typeof e.relic==='string'?e.relic:this._relicOffer(1)[0];if(!id||!this._addRelic(id))this._gold(8)}
       if(e.gear)this._equip(e.gear);
+      if(e.enhance)this._enhance(e.enhance.slot,e.enhance.rank);
       if(e.pet)this._pet(e.pet);if(e.companion)this._companion(e.companion);
     }
     _eventAct(i){
@@ -1094,6 +1188,7 @@
       let roll=null,eff=o.effect||{},title='CHOICE MADE',tone='choice';
       if(o.stat){roll=this._skill(o.stat,o.dc);eff=(roll.ok?o.success:o.failure)||{};title=roll.ok?'CHECK PASSED':'CHECK FAILED';tone=roll.ok?'success':'failure'}
       if(eff.gear){title='EQUIPMENT REFORGED';tone='success'}
+      if(eff.enhance){title='EQUIPMENT ENHANCED';tone='success'}
       this._effect(eff);const story=eff.story||o.description||o.label;
       if(r.hp<=0){this._finish('defeat','Your injuries prove fatal.');return this._result('failure','EXPEDITION ENDED',story+' '+r.endReason,roll)}
       r.roomsCleared++;this._route();return this._result(tone,title,story,roll);
@@ -1163,7 +1258,7 @@
           item('summon','Summon '+k.summon.name,'Costs 3 resolve. Once per encounter · lasts '+(3+this._bonus('summonTurns'))+' rounds.','Summon',b.summoned||r.resolve<3,{sfx:this._sfx('summon')})
         ];
       }else if(phase==='event'){
-        const e=this._event();title=e?.title||'A choice in the dark';story=e?.story||'The passage is empty.';art=e?.art||'art/mystery.webp';options=e?(e.options||[]).map((raw,i)=>{const o=this._eventOption(raw);return item('event-'+i,o.label,o.description+(o.stat?' · '+(C().labels?.[C().stats.indexOf(o.stat)]||o.stat)+': d20 '+signed(this._skillBonus(o.stat))+' vs DC '+o.dc:''),o.tag||(o.stat?'Check · DC '+o.dc:'Choice'),this._expensive(o),{roll:!!o.stat,...(o.item?{item:o.item,art:o.art}:{})})}): [item('continue','Continue climbing')];
+        const e=this._event();title=e?.title||'A choice in the dark';story=this._expanded()&&e?.id==='forge-ember-anvil'?'A smith’s bellows breathe on their own. Slabs of dormant ember-steel lie next to a scaled hammer. The anvil accepts the weapon or armor you already carry, reforging its temper. Each visit can raise its forge rank again, no matter how rare or refined the equipment.':e?.story||'The passage is empty.';art=e?.art||'art/mystery.webp';options=e?(e.options||[]).map((raw,i)=>{const o=this._eventOption(raw);return item('event-'+i,o.label,o.description+(o.stat?' · '+(C().labels?.[C().stats.indexOf(o.stat)]||o.stat)+': d20 '+signed(this._skillBonus(o.stat))+' vs DC '+o.dc:''),o.tag||(o.stat?'Check · DC '+o.dc:'Choice'),this._expensive(o),{roll:!!o.stat,...(o.item?{item:o.item,art:o.art}:{})})}): [item('continue','Continue climbing')];
       }else if(phase==='reward'||phase==='treasure'){
         title=phase==='treasure'?'The hidden treasury':'Choose your spoils';story=phase==='treasure'?'Warm gold and engraved relics glimmer through the dust. You may take one prize.':'Among the shattered armor and fading embers, choose one reward to carry onward.';art=phase==='treasure'?(r.room?.art||C().roomTypes.treasure.art):'art/treasure.webp';options=this._rewardOptions();
       }else if(phase==='merchant'){

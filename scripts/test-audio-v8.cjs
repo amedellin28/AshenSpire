@@ -10,10 +10,11 @@ class AudioMock{
  play(){this.paused=false;this.playCount++;return Promise.resolve();}
  pause(){this.paused=true;}load(){this.error=null;}
 }
+const saved=new Map();
 const fakeElement={addEventListener(){},querySelector(){return fakeElement;},style:{setProperty(){}}};
-const context=vm.createContext({console,Math,Date,JSON,Audio:AudioMock,document:{body:fakeElement,addEventListener(){},querySelector(){return fakeElement;}},window:{addEventListener(){}},localStorage:{getItem(){return null;},setItem(){}},setInterval:(fn,interval)=>{let id=++tid;timers.set(id,{fn,interval,when:clock+interval});return id;},clearInterval:id=>timers.delete(id),setTimeout,clearTimeout});
+const context=vm.createContext({console,Math,Date,JSON,Audio:AudioMock,document:{body:fakeElement,addEventListener(){},querySelector(){return fakeElement;}},window:{addEventListener(){}},localStorage:{getItem(k){return saved.get(k)||null;},setItem(k,v){saved.set(k,v);}},setInterval:(fn,interval)=>{let id=++tid;timers.set(id,{fn,interval,when:clock+interval});return id;},clearInterval:id=>timers.delete(id),setTimeout,clearTimeout});
 for(const name of ['content.js','world-expansion.js','room-expansion.js','loot-expansion.js','engine.js'])vm.runInContext(fs.readFileSync(path.join(root,name),'utf8'),context);
-const source=fs.readFileSync(path.join(root,'ui.js'),'utf8').replace('  render({top:true});\n})();','  globalThis.AUDIO_TEST={tracks,musicContext,startMusic,updateMusic,engine,enable:()=>{audioStarted=true;},screen:s=>{screen=s;},toggle:x=>{audioPref.music=x;updateMusic();},state:()=>({musicTrack,musicIndex,activeDeck,musicTransition,musicDecks})};\n})();');
+const source=fs.readFileSync(path.join(root,'ui.js'),'utf8').replace('  render({top:true});\n})();','  globalThis.AUDIO_TEST={tracks,musicContext,startMusic,updateMusic,engine,volumeControls,setAudioVolume,startVictoryMusic,victoryKind,victoryFiles,victoryAudio,effects,sfx,enable:()=>{audioStarted=true;},screen:s=>{screen=s;},toggle:x=>{audioPref.music=x;updateMusic();},state:()=>({musicTrack,musicIndex,activeDeck,musicTransition,musicDecks,musicDuck,victoryPlaying})};\n})();');
 vm.runInContext(source,context);
 const A=context.AUDIO_TEST;assert(A);
 const allMusicFiles=new Set(Object.values(A.tracks).flatMap(t=>[...t.files,t.fallback]));
@@ -41,5 +42,26 @@ const other=()=>A.state().musicDecks[1-A.state().activeDeck].audio;
  A.startMusic('elite');await flush();advance(500);A.toggle(false);assert(!A.state().musicTransition);assert(A.state().musicDecks.every(d=>d.audio.paused));advance(6000);assert(A.state().musicDecks.every(d=>d.audio.paused),'muting must cancel every crossfade');
  A.toggle(true);await flush();advance(1800);assert(!deck().paused);assert.equal(A.state().musicTrack,'approach');
  A.startMusic('boss');await flush();advance(1800);deck().error={code:4};deck().dispatch('error');await flush();assert(deck().src.endsWith('spire-boss.mp3'));
+ const stingers=Object.values(A.victoryFiles);assert.equal(stingers.length,4);
+ assert.equal(new Set(stingers.map(f=>crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'music',f))).digest('hex'))).size,4);
+ for(const f of stingers){const b=fs.readFileSync(path.join(root,'music',f));assert(b.length>40000);assert(b.subarray(0,3).toString()==='ID3'||(b[0]===255&&(b[1]&224)===224));}
+ assert.equal(A.victoryKind({victoryKind:'elite'},{title:'ENCOUNTER WON'}),'elite');
+ assert.equal(A.victoryKind({victoryKind:'boss'},{title:'MILESTONE BOSS DEFEATED'}),'boss');
+ assert.equal(A.victoryKind({victoryKind:'boss'},{title:'SPIRE CONQUERED'}),'summit');
+ A.startMusic('battle');await flush();advance(1800);
+ A.setAudioVolume('volume',23);assert.equal(deck().volume,.23);
+ A.setAudioVolume('sfxVolume',31);assert.equal(A.effects.success.volume,.62*.31);assert.equal(deck().volume,.23);
+ assert(A.volumeControls().includes('23%')&&A.volumeControls().includes('31%'));
+ const pref=[...saved.values()].map(x=>JSON.parse(x)).find(x=>x.sfxVolume===.31);assert.equal(pref.volume,.23);
+ A.startMusic('elite');await flush();advance(850);A.setAudioVolume('volume',35);
+ assert(Math.abs(Math.hypot(deck().volume,other().volume)-.35)<1e-8);
+ advance(1000);assert.equal(deck().volume,.35);
+ assert(A.startVictoryMusic('elite'));advance(210);assert(A.state().victoryPlaying);assert(A.victoryAudio.src.endsWith('victory-elite-v9.mp3'));
+ assert(Math.abs(deck().volume-.35*.13)<1e-8);assert.equal(A.victoryAudio.volume,.35);
+ A.setAudioVolume('volume',18);assert.equal(A.victoryAudio.volume,.18);assert(Math.abs(deck().volume-.18*.13)<1e-8);
+ A.victoryAudio.dispatch('ended');await flush();advance(1800);assert(!A.state().victoryPlaying);assert.equal(deck().volume,.18);assert(A.victoryAudio.paused);
+ assert(A.startVictoryMusic('summit'));A.toggle(false);assert(!A.state().victoryPlaying);assert(A.victoryAudio.paused);assert(A.state().musicDecks.every(d=>d.audio.paused));assert(!A.startVictoryMusic('normal'));
+ A.toggle(true);await flush();advance(1800);A.setAudioVolume('volume',0);assert(!A.startVictoryMusic('normal'));A.setAudioVolume('sfxVolume',0);assert(Object.values(A.effects).every(a=>a.paused));assert.equal(deck().volume,0);
+ console.log('PASS 4 distinct victory stingers, context choice, soundtrack ducking + restoration, independent persisted sliders, live crossfade adjustments, mute/zero behavior');
  console.log('PASS 13 original long tracks, room and enemy-family selection, five guardian playlists, smooth 4s loop and 1.8s context blends, no restarts, rapid changes, mute, fallback');
 })().catch(e=>{console.error(e);process.exitCode=1});

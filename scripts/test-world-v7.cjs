@@ -85,7 +85,7 @@ test('Long-campaign guardian preparation is stronger without altering original 3
   e.run.maxFloor=36;
   const original=gates.slice(0,3).map((f,i)=>copy(e._enemyStats(bossIds[i],f)));
   assert.deepEqual(original,expectedOld);
-  assert.deepEqual(expanded.map(x=>x.hp),[87,167,265]);
+  assert.deepEqual(expanded.map(x=>x.hp),[87,167,295]);
   e.enterDev();e.devJump(11,'rest');e.devSet({hp:1,potions:0});let max=e.run.maxHP;
   assert(e.getView().options.find(o=>o.id==='rest-heal').description.includes('28%'));
   action(e,'rest-heal');assert.equal(e.run.hp,1+Math.ceil(max*.28));assert.equal(e.run.potions,0);

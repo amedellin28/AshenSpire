@@ -9,9 +9,10 @@ function scoresFor(cls){const i=C.stats.indexOf(C.classes[cls].stat),out=Array(6
 function itemScore(o,r){
  const i=o.item;if(!i)return -8;
  if(i.kind==='weapon'||i.kind==='armor'){
-  const g=C.equipment[i.id];if(!g)return -8;const cur=C.equipment[r.equipment[g.slot]]||{};
+  const g=C.equipment[i.id]||{},slot=i.slot,cur=C.equipment[r.equipment[slot]]||{};
+  const rank=r.gearRanks?.[slot]||0,proposed=i.enhancementRank||0,rankValue=slot==='weapon'?((Math.floor(proposed/3)-Math.floor(rank/3))*9+(proposed-rank)*14):((Math.ceil(proposed/2)-Math.ceil(rank/2))*13+(Math.floor(proposed/2)-Math.floor(rank/2))*12);
   const classValue=((g.classPower||0)-(cur.classPower||0))*5+((g.classUses||0)-(cur.classUses||0))*15-((g.tacticCost||0)-(cur.tacticCost||0))*6;
-  return classValue+(g.slot==='armor'?((g.ac||0)-(cur.ac||0))*13:((g.attack||0)-(cur.attack||0))*9+((g.damage||0)-(cur.damage||0))*7);
+  return classValue+rankValue+(slot==='armor'?((g.ac||0)-(cur.ac||0))*13:((g.attack||0)-(cur.attack||0))*9+((g.damage||0)-(cur.damage||0))*7);
  }
  if(i.kind==='relic'){
   const q=C.relics[i.id];const m={bonusAttack:10,bonusDamage:8,healVictory:6,revive:3,maxHP:1.6,bonusGuard:2,summonTurns:3,resolveVictory:4,reroll:18,petDamage:3,bonusCheck:3,startPotion:4,goldVictory:1,cursePower:1,classPower:7,classUses:16,tacticCost:-7};
