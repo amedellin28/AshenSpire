@@ -1188,3 +1188,21 @@ button.choice-unpicked:not(:disabled){opacity:.62;pointer-events:none}
 .audio-volume-control output{font-variant-numeric:tabular-nums;color:#e9bd73;font-size:16px;font-weight:700}
 .audio-volume-control input[type=range]{width:100%;accent-color:#d9a85f;min-height:28px;cursor:pointer;margin:0}
 .audio-volume-control small{color:var(--muted,#b8a99a);font-size:13px;line-height:1.5}
+
+/* v0.10 tactical intent remains one concise action; active effects and adds are separate. */
+.enemy-intent.intent-ward,.enemy-intent.intent-rally,.enemy-intent.intent-mend{border-color:#ab8e51;background:linear-gradient(100deg,#4b412c,#24201f)}
+.enemy-intent.intent-ward .intent-token,.enemy-intent.intent-rally .intent-token,.enemy-intent.intent-mend .intent-token{color:#f0d48a;background:#55462b;border-color:#a88b51}
+.enemy-intent.intent-weaken,.enemy-intent.intent-expose,.enemy-intent.intent-poison{border-color:#8b668d;background:linear-gradient(100deg,#483448,#251d2a)}
+.enemy-intent.intent-weaken .intent-token,.enemy-intent.intent-expose .intent-token,.enemy-intent.intent-poison .intent-token{color:#e1b2f0;background:#573c59;border-color:#9a6d9d}
+.enemy-intent.intent-summon{border-color:#558a9d;background:linear-gradient(100deg,#2b4751,#202830)}
+.enemy-intent.intent-summon .intent-token{color:#afe1e4;background:#365660;border-color:#6898a2}
+.enemy-conditions{display:flex;flex-wrap:wrap;gap:6px;padding:7px 0 12px}
+.enemy-condition{display:inline-flex;align-items:center;gap:5px;line-height:1.5;padding:5px 8px;border:1px solid #a8864e;background:#392e24;color:#f4d08f;font-size:12px}
+.enemy-condition.hero{background:#402b45;border-color:#a67baa;color:#efc7f3}.enemy-condition small{font-variant-numeric:tabular-nums;color:inherit;font-size:11px;opacity:.85}
+.reinforcement-panel{display:flex;align-items:center;gap:13px;padding:12px;border:1px solid #688b93;background:#1f3035;margin:0 0 12px}
+.reinforcement-icon{width:42px;flex:0 0 42px}.reinforcement-icon img{width:100%;height:100%;object-fit:contain}
+.reinforcement-health{flex:1;min-width:0}.reinforcement-health>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.reinforcement-health>div:first-child>span{font-size:10px;color:#a9cdd3}.reinforcement-health>small{display:block;font-size:12px;color:#c0d2d3;line-height:1.4;margin-top:5px}
+.enemy-tone-buff{--enemy-accent:#e0bd78;border-color:#9c814a!important}.enemy-tone-debuff{--enemy-accent:#dca4e6;border-color:#9863a0!important}.enemy-tone-summon{--enemy-accent:#9bdbdf;border-color:#5f929a!important}
+.impact-value.buff{color:#f0d48a}.impact-value.debuff{color:#e8b4f2}.impact-value.summon{color:#b1e2e6}
+.secondary-impact-list{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0}.secondary-impact{border:1px solid #a06b7b;background:#432d39;color:#f1bac7;padding:5px 8px;font-size:12px}.secondary-impact strong{color:#ffd5dc}

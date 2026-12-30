@@ -14,6 +14,9 @@
   const item=(id,label,description='',tag='',disabled=false,extra={})=>({id,label,description,tag,disabled:!!disabled,...extra});
   // The test branch owns a separate storage namespace; imported older runs retain their original length.
   const CAMPAIGN_FLOORS=60,LEGACY_FLOORS=10,PREVIOUS_FLOORS=15,LONG_LEGACY_FLOORS=36;
+  const TACTIC_LABELS={ward:'Raise defenses',rally:'Empower next attacks',mend:'Recover health',weaken:'Weaken hero',expose:'Expose hero',poison:'Inflict poison',summon:'Summon reinforcement'};
+  const ADD_NAMES={'ossuary-bell':'Buried Hand','mycelial-regent':'Sproutling','orrery-wyrm':'Clockwork Servitor','vial-empress':'Living Reagent','mirror-matron':'Mirror Duplicate','coral-regent':'Coral Hatchling','star-spinner':'Starling Brood','ash-rat-pack':'Ash Rat','ember-moth':'Ember Larva','eclipse-legionary':'Spectral Legionary','gravewarden':'Grave Thrall','astral-architect':'Astral Familiar','mirror-harrier':'Glass Reflection','drowned-cantor':'Drowned Acolyte','salt-leviathan':'Brine Spawn','null-weaver':'Void Spider','hollow-emperor':'Nameless Guard'};
+  const ADD_ART={'ossuary-bell':'boneguard','mycelial-regent':'sporeling','orrery-wyrm':'elite-construct','vial-empress':'glass-salamander','mirror-matron':'mirror-harrier','coral-regent':'reef-crab','star-spinner':'null-weaver','ash-rat-pack':'ash-rat-pack','ember-moth':'ember-moth','eclipse-legionary':'eclipse-legionary','gravewarden':'boneguard','astral-architect':'prism-sentinel','mirror-harrier':'mirror-harrier','drowned-cantor':'brine-revenant','salt-leviathan':'reef-crab','null-weaver':'null-weaver','hollow-emperor':'moonbone-stalker'};
   const EVENT_KINDS=['event','trap','shrine','forge','camp','rift','library','alchemy','trial'];
   const CLASS_COMBAT={
     Fighter:{uses:2,primary:'Shield Break',technique:'Brace & Riposte',cost:2},
@@ -107,6 +110,7 @@
       this.run=this._valid(old)?old:null;
       this._migrateGear();
       this._migrateProgression();
+      this._migrateVariety();
       if(this.run?.combat)this.run.combat.classState={...this._newClassState(),...this.run.combat.classState};
       // Keep metadata idempotent if an ended run survived storage failure.
       if(this.run&&terminal(this.run.phase)&&!this.run.finalized)this._finish(this.run.phase,this.run.endReason||'The expedition ended.');
@@ -134,6 +138,7 @@
       const seed=Number.isFinite(config.seed)?config.seed>>>0:((Date.now()^Math.floor(Math.random()*4294967296))>>>0);
       this.run={version:1,id:String(seed)+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),name:String(config.name||'Wanderer').trim().slice(0,34)||'Wanderer',race,class:cls,background,base,stats,abilityMethod:String(config.abilityMethod||'array'),level:3,xp:0,hp:maxHP,maxHP,ac:armor,baseAC:armor,resolve:10,maxResolve:10,gold:20,potions:2,corruption:0,floor:0,maxFloor:CAMPAIGN_FLOORS,difficulty:config.difficulty==='ascendant'&&this.meta.ascendantUnlocked?'ascendant':'normal',perks:{},pendingPerks:0,progressionVersion:1,featChoices:[],pendingFeats:[],levelBenefits:[],featLuckUsed:false,defeatedBosses:[],newUnlocks:[],ascendantJustUnlocked:false,phase:'route',path:[],doors:[],relics:[],equipment:{weapon:null,armor:null},gearRanks:{weapon:0,armor:0},recentGearOffers:[],pet:null,petHp:0,companions:[],companionHp:{},combat:null,room:null,log:[],seed,rng:seed||123456789,outcome:null,uses:CLASS_COMBAT[cls].uses,maxUses:CLASS_COMBAT[cls].uses,rerollUsed:false,reviveUsed:false,finalized:false,endReason:null,runEssence:0,roomsCleared:0,rewardCount:0};
       this._forced=null;
+      this._migrateVariety();
       this._unlock();
       const starterPool=this.meta.unlockedRelics.filter(id=>this._eligibleItem(source.relics[id]));
       const start=starterPool.includes(config.startingRelic)?config.startingRelic:starterPool[0];
@@ -268,8 +273,8 @@
     _strain(){const c=this.run.corruption;return c>=70?2:c>=40?1:0}
     _perkAllowed(key){const p=PERKS[key];return !!p&&(!p.expandedOnly||this._expanded())&&(!p.minLevel||this.run.level>=p.minLevel)}
     _perkRank(key){return this._perkAllowed(key)?whole(this.run?.perks?.[key],0,PERKS[key].maxRank):0}
-    _attackBonus(){return this._stat(this._class().stat)+2+(this._modern()?Math.floor((this.run.level-3)/3)+(AGILE_CASTERS.includes(this.run.class)?1:0):0)+(this._gear('weapon').attack||0)+this._bonus('bonusAttack')+this._perkRank('precision')-this._strain()}
-    _dmgBonus(){return (this._modern()?Math.floor((this.run.level-3)/3):0)+this._bonus('bonusDamage')+this._bonus('cursePower')+(this._gear('weapon').damage||0)+this._perkRank('power')}
+    _attackBonus(){return this._stat(this._class().stat)+2+(this._modern()?Math.floor((this.run.level-3)/3)+(AGILE_CASTERS.includes(this.run.class)?1:0):0)+(this._gear('weapon').attack||0)+this._bonus('bonusAttack')+this._perkRank('precision')-this._strain()-(this._tacticActive('weaken')?2:0)}
+    _dmgBonus(){return (this._modern()?Math.floor((this.run.level-3)/3):0)+this._bonus('bonusDamage')+this._bonus('cursePower')+(this._gear('weapon').damage||0)+this._perkRank('power')-(this._tacticActive('weaken')?2:0)}
     // A single item contract is shared by inventory, choices and acquisition feedback.
     // Derived numbers are previews only: these helpers never advance the run RNG.
     _itemInfo(kind,id,quantity,rankOverride){
@@ -417,6 +422,30 @@
       const names=['The Buried Bastion','The Gilded Mechanism','The Hollow Crown'];
       return {act,actName:maxFloor===LEGACY_FLOORS&&act===2?'The Upper Spire':configured?.name||names[act-1],actCount:milestones.length,startFloor:act===1?1:milestones[act-2]+1,endFloor:milestones[act-1],milestones,maxFloor,difficulty:r?.difficulty||'normal',difficultyName:r?.difficulty==='ascendant'?'Ascendant':'Normal'};
     }
+    // Separate seed streams keep guardian identities stable without consuming combat RNG.
+    _varietyIndex(salt,count){
+      let x=(Number(this.run.seed)>>>0)^Math.imul(salt+1,0x9e3779b9);
+      x=Math.imul(x^(x>>>16),0x85ebca6b);x=Math.imul(x^(x>>>13),0xc2b2ae35);
+      return ((x^(x>>>16))>>>0)%Math.max(1,count);
+    }
+    _migrateVariety(){
+      const r=this.run;if(!this._expanded())return;
+      const previous=r.gateBosses||{},revealed=[...r.path,...(r.doors||[]),...(r.levelupResumeDoors||[]),...(r.combat?.kind==='boss'?[{floor:r.floor,enemy:r.combat.id}]:[])];
+      r.gateBosses={};
+      for(const act of C().acts){
+        const pool=(act.bossPool||[act.boss]).filter(id=>C().enemies[id]?.kind==='boss');
+        const seen=revealed.find(p=>p.floor===act.end&&pool.includes(p.enemy))?.enemy||(r.defeatedBosses||[]).find(id=>pool.includes(id));
+        r.gateBosses[act.end]=seen||(pool.includes(previous[act.end])?previous[act.end]:pool[this._varietyIndex(act.end,pool.length)]);
+      }
+      if(!Array.isArray(r.recentEncounterOffers))r.recentEncounterOffers=[];
+      r.recentEncounterOffers=r.recentEncounterOffers.filter(x=>x&&Number.isInteger(x.floor)&&(C().enemies[x.id]||C().events.some(e=>e.id===x.id))).slice(-24);
+    }
+    _freshEncounter(pool,key,floor){
+      if(!this._expanded()||!pool.length)return pool;
+      const path=this.run.path,recent=this.run.recentEncounterOffers||[],seen=id=>path.some(p=>p[key]===id),offered=id=>recent.some(o=>o.id===id&&o.floor>=floor-3);
+      const choices=[pool.filter(id=>!seen(id)&&!offered(id)),pool.filter(id=>!seen(id)),pool.filter(id=>!offered(id)&&!path.slice(-5).some(p=>p[key]===id)),pool.filter(id=>!path.slice(-5).some(p=>p[key]===id))];
+      return choices.find(p=>p.length)||pool;
+    }
     _enemy(kind,floor,exclude=[]){
       const data=C().enemies,legacy=this.run.maxFloor===LEGACY_FLOORS,modern=this._modern();
       if(kind==='boss'){
@@ -424,7 +453,8 @@
           // A 36-floor save still ends with its original Sovereign. A new ascent has
           // two additional gates, and sandbox boss visits select the current act.
           const gate=(C().acts||[]).find(a=>floor<=a.end&&a.end<=this.run.maxFloor);
-          return gate?.boss||'sovereign';
+          if(this._expanded()&&!this.run.gateBosses)this._migrateVariety();
+          return (this._expanded()&&this.run.gateBosses?.[gate?.end])||gate?.boss||'sovereign';
         }
         if(floor>=this.run.maxFloor)return 'sovereign';
         if(floor>=10)return legacy?'sovereign':(data['astral-architect']?'astral-architect':'sovereign');
@@ -437,7 +467,8 @@
       if(!pool.length)pool=vals(data).filter(id=>data[id].kind==='normal'&&available(id));
       const distinct=pool.filter(id=>!exclude.includes(id));if(distinct.length)pool=distinct;
       // Prefer unseen foes, then creatures not seen in the past three rooms.
-      if(!legacy){const unseen=pool.filter(id=>!this.run.path.some(p=>p.enemy===id));if(unseen.length)pool=unseen;else{const fresh=pool.filter(id=>!this.run.path.slice(-3).some(p=>p.enemy===id));if(fresh.length)pool=fresh;}}
+      if(this._expanded())pool=this._freshEncounter(pool,'enemy',floor);
+      else if(!legacy){const unseen=pool.filter(id=>!this.run.path.some(p=>p.enemy===id));if(unseen.length)pool=unseen;else{const fresh=pool.filter(id=>!this.run.path.slice(-3).some(p=>p.enemy===id));if(fresh.length)pool=fresh;}}
       return this._pick(pool);
     }
     _enemyStats(id,floor){
@@ -446,7 +477,7 @@
         const within=(floor-1)%12,act=Math.floor((floor-1)/12),boss=e.kind==='boss',elite=e.kind==='elite';
         // Content supplies the act's baseline; progression within each act builds pressure
         // without multiplying late HP or making the last floors' armor unhittable.
-        const growth=Math.max(0,floor-(e.minFloor||1)),hp=e.hp+(boss?(this._expanded()?[9,47,130,205,270]:[20,64,130,145,170])[act]:Math.min(18,growth)+Math.floor(within/3)*(elite?3:2)+act*(elite?20:15));
+        const growth=Math.max(0,floor-(e.minFloor||1)),hp=e.hp+(boss?(this._expanded()?[9,54,150,235,310]:[20,64,130,145,170])[act]:Math.min(18,growth)+Math.floor(within/3)*(elite?3:2)+act*(elite?20:15));
         // Boss pressure rises by act without erasing accuracy and armor choices.
         // The upper three guardians withstand increasingly tempered weapons. Early acts and legacy campaigns keep their tuning.
         const bossArmor=Math.min(4,act+1),bossAttack=Math.min(6,act*2+2)+(this._expanded()?(act<3?-1:1):0);
@@ -489,6 +520,7 @@
       if(avoidVault||r.path.slice(-2).some(p=>this._vaultRoom(p))){
         pool=pool.filter(e=>!['memory-vault','gilded-cache'].includes(e.id));
       }
+      if(this._expanded()){const ids=this._freshEncounter(pool.map(e=>e.id),'eventId',floor);return this._pick(pool.filter(e=>ids.includes(e.id)));}
       const unseen=pool.filter(e=>!r.path.some(p=>p.eventId===e.id));
       const fresh=pool.filter(e=>!r.path.slice(-4).some(p=>p.eventId===e.id));
       return this._pick(unseen.length?unseen:fresh.length?fresh:pool);
@@ -515,7 +547,7 @@
       let kinds;
       if(this._milestones().includes(next))kinds=['boss'];
       else if(next===1)kinds=['combat','event','treasure'];
-      else if(this._modern()&&[7,10].includes((next-1)%12+1)){
+      else if(this._modern()&&(this._expanded()?[5+this._varietyIndex(Math.floor((next-1)/12)*17+11,4),9+this._varietyIndex(Math.floor((next-1)/12)*17+16,2)]:[7,10]).includes((next-1)%12+1)){
         // Dangerous crossroads retain two distinct normal foes and a stronger elite.
         kinds=this._sample(['combat','combat','elite'],3);
       }else{
@@ -527,7 +559,12 @@
         const respite=['merchant','rest','shrine','forge','camp','treasure',...(this._expanded()?['library','alchemy']:[])].filter(ready);
         const chooseFresh=pool=>{
           const distinct=pool.filter(k=>k!==last);
-          return this._pick(distinct.length?distinct:pool);
+          const eligible=distinct.length?distinct:pool;
+          if(!this._expanded()||!eligible.length)return this._pick(eligible);
+          // Favor room categories not recently visited, but leave every legal option possible.
+          const counts=k=>r.path.slice(-8).filter(p=>p.kind===k).length;
+          const weighted=eligible.flatMap(k=>Array(Math.max(1,4-counts(k)*2)).fill(k));
+          return this._pick(weighted);
         };
         const preBoss=this._milestones().includes(next+1);
         const refuge=preBoss?(ready('rest')?'rest':chooseFresh(['shrine','camp','merchant'].filter(ready))):chooseFresh(respite);
@@ -538,6 +575,7 @@
         kinds=this._sample([danger,refuge,third].filter(Boolean),3);
       }
       r.doors=[];for(const [i,kind] of kinds.entries())r.doors.push(this._door(kind,next,i,r.doors.map(d=>d.enemy).filter(Boolean),kinds.includes('treasure')));
+      if(this._expanded()){r.recentEncounterOffers=[...(r.recentEncounterOffers||[]).filter(o=>o.floor!==next&&o.floor>=next-6),...r.doors.map(d=>({floor:next,id:d.enemy||d.eventId})).filter(o=>o.id)].slice(-24);}
     }
     _enterRoom(door){
       const r=this.run;r.floor=door.floor;r.room=clone(door);r.path.push({floor:r.floor,kind:door.kind,label:door.label,...(door.enemy?{enemy:door.enemy}:{})});r.doors=[];r.rerollUsed=false;r.racialLuckUsed=false;r.featLuckUsed=false;
@@ -559,27 +597,55 @@
       if(this.run.maxFloor===LEGACY_FLOORS&&id==='sovereign')return 'A crowned figure sits in the chamber at the tower’s height. An inverted furnace hangs from the rafters, feeding embers into its armor. As the Sovereign rises, the stairs below fall quiet. This is the last gate—your climb will end here.';
       return (this._expanded()?C().enemies[id]?.expandedDesc:null)||C().enemies[id]?.desc||'A dangerous creature guards the next chamber.';
     }
+    _tacticActive(key){
+      const b=this.run?.combat;return !!(this._expanded()&&b&&Number(b.conditions?.[key])>=b.turn);
+    }
+    _enemyTacticName(key){
+      const e=C().enemies[this.run.combat.id];return e.tacticNames?.[key]||TACTIC_LABELS[key];
+    }
+    _enemyConditions(){
+      const r=this.run,b=r?.combat;if(!this._expanded()||!b)return [];
+      const active=(k,name,description,target)=>this._tacticActive(k)?{key:k,name,description,target,rounds:b.conditions[k]-b.turn+1}:null;
+      return [
+        active('ward','Fortified','Enemy gains +2 AC. Wait for its defense to expire or use a more accurate class ability.','enemy'),
+        active('rally','Empowered','Enemy gains +2 hit and +3 physical damage on upcoming attacks. Guard to reduce damage.','enemy'),
+        active('weaken','Weakened','You take −2 to hit and damage on all attacks until the effect expires.','hero'),
+        active('expose','Exposed armor','Your effective armor class is reduced by 2.','hero'),
+        active('poison','Poisoned','Lose '+(2+Math.floor((r.floor-1)/12))+' HP on upcoming enemy responses. Guard halves poison damage.','hero')
+      ].filter(Boolean);
+    }
+    _addAttackProfile(){
+      const r=this.run,b=r.combat,add=b.add;if(!add)return null;
+      return {hit:this._attackBonus(),damage:Math.max(1,this._stat(this._class().stat))+this._dmgBonus(),die:8,criticalBonus:(r.race==='Catfolk'?8:5)+this._bonus('critDamage')+this._perkRank('executioner')*3};
+    }
     _combat(id){
       const e=C().enemies[id]||C().enemies[vals(C().enemies)[0]],r=this.run;r.phase='combat';this._refreshUses(true);r.uses=r.maxUses;r.rerollUsed=false;
       id=C().enemies[id]?id:vals(C().enemies)[0];
       const {hp,ac,attack,die}=this._enemyStats(id,r.floor);
-      r.combat={id,name:e.name,hp,maxHP:hp,ac,attack,die,turn:1,intent:'',intentKey:'strike',kind:e.kind,summon:null,summoned:false,guarding:false,rerollUsed:false,classState:this._newClassState()};
+      r.combat={id,name:e.name,hp,maxHP:hp,ac,baseAC:ac,attack,die,turn:1,conditions:{},add:null,summonsUsed:0,mendsUsed:0,intent:'',intentKey:'strike',kind:e.kind,summon:null,summoned:false,guarding:false,rerollUsed:false,classState:this._newClassState()};
       this._intent();this._log(e.name+' bars your passage.');
     }
     _intent(){
       const r=this.run,b=r.combat;if(!b)return;
       const boss=b.kind==='boss',elite=b.kind==='elite',enraged=boss&&b.hp<=b.maxHP/2;
       const basePattern=enraged?['heavy','dread','heavy','strike']:boss?['strike','heavy','dread','heavy']:elite?['strike','heavy','strike','dread']:['strike','heavy','dread'];
-      const e=C().enemies[b.id],custom=this._progression()?(enraged?e.enragedPattern:e.pattern):null;
-      const pattern=Array.isArray(custom)&&custom.length&&custom.every(x=>['strike','heavy','dread'].includes(x))?custom:basePattern;
-      const key=pattern[(b.turn-1)%pattern.length];b.intentKey=key;
+      const e=C().enemies[b.id],tactical=this._expanded()&&(enraged?e.enragedTactics||e.tactics:e.tactics),custom=tactical|| (this._progression()?(enraged?e.enragedPattern:e.pattern):null);
+      const allowed=['strike','heavy','dread',...(this._expanded()?Object.keys(TACTIC_LABELS):[])];
+      const pattern=Array.isArray(custom)&&custom.length&&custom.every(x=>allowed.includes(x))?custom:basePattern;
+      if(this._expanded()){
+        if(!b.conditions)b.conditions={};
+        if(!Number.isFinite(b.baseAC))b.baseAC=b.ac;
+        b.ac=b.baseAC+(this._tacticActive('ward')?2:0);
+      }
+      const usable=k=>k==='summon'?!b.add&&(b.summonsUsed||0)<2:k==='mend'?b.hp<b.maxHP-Math.ceil(b.maxHP*.045)&&(b.mendsUsed||0)<2:!Object.hasOwn(TACTIC_LABELS,k)||!this._tacticActive(k);
+      let key='strike';for(let i=0;i<pattern.length;i++){const k=pattern[(b.turn-1+i)%pattern.length];if(usable(k)){key=k;break;}}b.intentKey=key;
       // Persist the exact advertised intent; crossing the phase threshold mid-turn does not alter it.
       const act=this._modern()?Math.floor((r.floor-1)/12):0;
-      const attack=b.attack+(key==='heavy'?1:0)+(enraged?1:0),bonus=2+(key==='heavy'?3:0)+(enraged?2:0)+(this._modern()?act+1+(boss?act*2+2:0):0)+(this._expanded()&&boss?(act>=2?2:0)+(act===4?1:0):0);
+      const attack=b.attack+(key==='heavy'?1:0)+(enraged?1:0)+(this._tacticActive('rally')?2:0),bonus=(this._tacticActive('rally')?3:0)+2+(key==='heavy'?3:0)+(enraged?2:0)+(this._modern()?act+1+(boss?act*2+2:0):0)+(this._expanded()&&boss?(act>=2?3:0)+(act===4?2:0):0);
       const resolveDrain=(boss?3:2)+(this._modern()&&boss&&act>0?1:0),corruptionGain=(boss?6:4)+(enraged?2:0)+(this._modern()?act:0),exhaustedDamage=(boss?5:3)+(this._modern()?act*(boss?2:1):0);
       b.intentProfile={key,attack,bonus,resolveDrain,corruptionGain,exhaustedDamage,enraged};
       const prefix=enraged?'Enraged · ':'',flavor=e.intentNames?.[key];
-      b.intent=prefix+(flavor?flavor+' · ':'')+(key==='dread'?'Dread pulse · lose '+resolveDrain+' resolve and gain '+corruptionGain+' corruption; '+exhaustedDamage+' damage if drained. Guard softens it.':(key==='heavy'?'Heavy strike':'Strike')+' · +'+attack+' to hit, '+ '1d'+b.die+'+'+bonus+' damage. '+(key==='heavy'?'Guard to mitigate.':''));
+      b.intent=Object.hasOwn(TACTIC_LABELS,key)?prefix+this._enemyTacticName(key):prefix+(flavor?flavor+' · ':'')+(key==='dread'?'Dread pulse · lose '+resolveDrain+' resolve and gain '+corruptionGain+' corruption; '+exhaustedDamage+' damage if drained. Guard softens it.':(key==='heavy'?'Heavy strike':'Strike')+' · +'+attack+' to hit, '+ '1d'+b.die+'+'+bonus+' damage. '+(key==='heavy'?'Guard to mitigate.':''));
     }
     // Legacy v1 saves without a profile retain exactly their previously advertised move.
     _enemyPlan(){
@@ -587,7 +653,7 @@
       const p=b.intentProfile||{key,attack:b.attack+(key==='heavy'?1:0),bonus:2+(key==='heavy'?3:0),resolveDrain:2,corruptionGain:4,exhaustedDamage:3,enraged:false},s=this._classState();
       return {...p,attack:p.attack-(s.hex?this._hexPenalty():0)-(s.snared?4:0)-(s.discord?this._discordPenalty():0)};
     }
-    _heroAC(){return this.run.ac+(this.run.race==='Goblin'&&!this._classState().goblinEscape?3:0)}
+    _heroAC(){return this.run.ac-(this._tacticActive('expose')?2:0)+(this.run.race==='Goblin'&&!this._classState().goblinEscape?3:0)}
     _guardBonus(){return 4+this._bonus('bonusGuard')+(this._hasFeat('defensive-duelist')?2:0)}
     _mitigate(n,key,guard){const race=this.run.race;return Math.max(0,n-(race==='Dwarf'&&key==='heavy'?2:0)-(race==='Stoneblood'&&guard?1:0)-(guard&&this._hasFeat('defensive-duelist')?1:0)-(guard&&this._hasFeature('uncanny-evasion')?2:0)-(this._gear('armor').mitigation||0));
     }
@@ -602,6 +668,11 @@
     _allyTargetChance(){const b=this.run.combat;return this._modern()?(b.kind==='boss'?45:b.kind==='elite'?38:30):(b.kind==='boss'?32:24)}
     _intentView(){
       const r=this.run,b=r.combat,p=this._enemyPlan(),key=p.key||b.intentKey||'strike',isDread=key==='dread';
+      if(this._expanded()&&Object.hasOwn(TACTIC_LABELS,key)){
+        const title=this._enemyTacticName(key)+(C().enemies[b.id].tacticNames?.[key]?' · '+TACTIC_LABELS[key]:'');
+        const summaries={ward:'Raise enemy AC by 2 for the following two rounds.',rally:'Increase physical attack hit by 2 and damage by 3 for two rounds.',mend:'Restore some of the enemy’s health.',weaken:'Reduce your attack hit and damage by 2. Guard shortens the effect.',expose:'Reduce your effective AC by 2. Guard shortens the effect.',poison:'Inflict damage on subsequent enemy responses. Guard shortens the effect.',summon:'Summon a reinforcement that attacks until defeated. You can target it separately.'};
+        return {key,title,summary:summaries[key],guardText:['weaken','expose','poison'].includes(key)?'Guard shortens the duration.':'Guard does not stop this enemy action.',targetText:['weaken','expose','poison'].includes(key)?'Targets you.':'Targets the enemy or summons a reinforcement.',actor:b.name,enraged:!!p.enraged};
+      }
       const guardBonus=this._guardBonus(),guardAC=this._heroAC()+guardBonus;
       const allies=isDread?[]:this._enemyTargets(true);
       const allyChance=allies.length?this._allyTargetChance():0;
@@ -646,7 +717,7 @@
       const result={tone,title,story,changes:[]};if(roll)Object.assign(result,{roll:roll.roll,modifier:roll.modifier,total:roll.total,target:roll.target,targetLabel:roll.targetLabel,forced:roll.forced,override:roll.override,reroll:roll.reroll,rule:roll.rule,naturalRule:roll.rule,passed:roll.ok});
       return result;
     }
-    _before(){const r=this.run;return {hp:r.hp,maxHP:r.maxHP,resolve:r.resolve,maxResolve:r.maxResolve,gold:r.gold,potions:r.potions,corruption:r.corruption,xp:r.xp,level:r.level,stats:[...r.stats],ac:r.ac,uses:r.uses,maxUses:r.maxUses,attackBonus:this._attackBonus(),damageBonus:this._dmgBonus(),gearRanks:{weapon:this._gearRank('weapon'),armor:this._gearRank('armor')},mitigation:this._gear('armor').mitigation||0,pet:r.pet,petHp:r.petHp,companionHp:{...r.companionHp},companions:r.companions.length,relics:r.relics.length,enemy:r.combat?.id,enemyHP:r.combat?.hp,enemyName:r.combat?.name,summon:r.combat?.summon?.name,summonHp:r.combat?.summon?.hp,racialSurvived:!!r.racialSurvived,classResource:this._classResource(),classStatus:r.combat?this._classView()?.status.map(x=>x.name):[]}}
+    _before(){const r=this.run;return {hp:r.hp,maxHP:r.maxHP,resolve:r.resolve,maxResolve:r.maxResolve,gold:r.gold,potions:r.potions,corruption:r.corruption,xp:r.xp,level:r.level,stats:[...r.stats],ac:r.ac,uses:r.uses,maxUses:r.maxUses,attackBonus:this._attackBonus(),damageBonus:this._dmgBonus(),gearRanks:{weapon:this._gearRank('weapon'),armor:this._gearRank('armor')},mitigation:this._gear('armor').mitigation||0,pet:r.pet,petHp:r.petHp,companionHp:{...r.companionHp},companions:r.companions.length,relics:r.relics.length,enemy:r.combat?.id,enemyHP:r.combat?.hp,enemyName:r.combat?.name,summon:r.combat?.summon?.name,summonHp:r.combat?.summon?.hp,racialSurvived:!!r.racialSurvived,classResource:this._classResource(),classStatus:r.combat?this._classView()?.status.map(x=>x.name):[],addHP:r.combat?.add?.hp||0,addName:r.combat?.add?.name,conditions:this._enemyConditions()}}
     _changes(before,killed){
       const r=this.run,fields=[['hp','HP'],['maxHP','Max HP'],['resolve','Resolve'],['maxResolve','Max resolve'],['gold','Gold'],['potions','Draughts'],['corruption','Corruption'],['xp','XP'],['level','Level'],['ac','Armor'],['uses','Ability uses'],['maxUses','Max ability uses'],['companions','Companions'],['relics','Relics']],out=[];
       for(const [k,label] of fields){let now=Array.isArray(r[k])?r[k].length:r[k],diff=now-before[k];if(Number.isFinite(diff)&&diff!==0)out.push({label,value:signed(diff),tone:(k==='corruption'?diff<0:diff>0)?'gain':'loss'})}
@@ -659,6 +730,10 @@
       for(const id of r.companions)if(id in before.companionHp){const n=(r.companionHp[id]||0)-before.companionHp[id];if(n)out.push({label:C().companions[id].name+' HP',value:signed(n),tone:n>0?'gain':'loss'})}
       if(before.summon&&r.combat?.summon?.name===before.summon){const diff=r.combat.summon.hp-before.summonHp;if(diff)out.push({label:before.summon+' HP',value:signed(diff),tone:diff>0?'gain':'loss'})}
       if(before.enemy===r.combat?.id&&r.combat){
+        const add=r.combat.add,addHP=add?.hp||0;
+        if(before.addHP!==addHP)out.push({label:(add?.name||before.addName)+' HP',value:signed(addHP-before.addHP),tone:addHP<before.addHP?'gain':'loss'});
+        const now=this._enemyConditions();for(const x of now.filter(x=>!before.conditions?.some(y=>y.key===x.key)))out.push({label:x.name,value:'Active',tone:'loss'});
+        for(const x of (before.conditions||[]).filter(x=>!now.some(y=>y.key===x.key)))out.push({label:x.name,value:'Expired',tone:'gain'});
         const resource=this._classResource(),diff=resource&&before.classResource?resource.value-before.classResource.value:0;
         if(diff)out.push({label:resource.name,value:signed(diff),tone:diff>0?'gain':'loss'});
         const after=this._classView().status.map(x=>x.name);
@@ -688,10 +763,24 @@
     _enemyTurn(guard=false){
       const r=this.run,b=r.combat;if(!b||b.hp<=0)return null;
       const before=this._before(),p=this._enemyPlan(),key=p.key||b.intentKey||'strike';
-      const s=this._classState(),flavor=C().enemies[b.id]?.intentNames?.[key];
+      const s=this._classState(),flavor=C().enemies[b.id]?.intentNames?.[key],wasPoisoned=this._tacticActive('poison'),existingAdd=b.add;
       let action={tone:'hit',title:'ENEMY ATTACK',story:'',actor:b.name,target:r.name,damage:0,resolveLoss:0,corruptionGain:0,changes:[],sfx:key==='dread'?'shadow':/flame|ash-hound|coal|furnace|seraph/.test(b.id)?'fire':/wraith|mirror|pilgrim|shade|specter/.test(b.id)?'shadow':/construct|gargoyle|titan|stalker/.test(b.id)?'blunt':/revenant|sentinel|sovereign|gravewarden|boneguard/.test(b.id)?'sword':/astral|star|prism|oracle/.test(b.id)?'arcane':'enemy'};
       if(s.glamour){
         s.glamour=false;action.tone='guard';action.title='ENEMY ENTRANCED';action.story=b.name+' loses its response under Fey Glamour.';
+      }else if(this._expanded()&&Object.hasOwn(TACTIC_LABELS,key)){
+        const c=b.conditions||(b.conditions={}),act=Math.floor((r.floor-1)/12),name=this._enemyTacticName(key),rounds=guard?1:2;
+        action.title=name.toUpperCase();action.target=['ward','rally','mend','summon'].includes(key)?b.name:r.name;
+        action.tone=['ward','rally','mend'].includes(key)?'buff':key==='summon'?'summon':'debuff';action.sfx=key==='ward'?'blunt':key==='mend'?'heal':key==='rally'?'thunder':key==='summon'?'arcane':key==='poison'?'nature':'shadow';
+        if(key==='ward'){c.ward=b.turn+2;action.story=b.name+' fortifies its defenses: +2 AC for the next two rounds.';}
+        if(key==='rally'){c.rally=b.turn+2;action.story=b.name+' becomes empowered: +2 hit and +3 physical damage for the next two rounds.';}
+        if(key==='mend'){const n=Math.min(b.maxHP-b.hp,Math.ceil(b.maxHP*.09),10+act*6);b.hp+=n;b.mendsUsed=(b.mendsUsed||0)+1;action.healed=n;action.story=b.name+' restores '+n+' HP. You can interrupt future recovery by dealing a finishing blow.';}
+        if(key==='weaken'||key==='expose'||key==='poison'){
+          c[key]=b.turn+rounds;
+          action.story=b.name+' '+(key==='weaken'?'weakens your offense (−2 hit and damage)':key==='expose'?'exposes your armor (−2 AC)':'inflicts poison ('+(2+act)+' HP on each subsequent enemy response)')+' for '+rounds+' round'+(rounds===1?'':'s')+'.'+(guard?' Your guard shortens its duration.':'');
+        }
+        if(key==='summon'){
+          const hp=6+act*5+(b.kind==='boss'?6:0);b.add={name:ADD_NAMES[b.id]||'Bound Thrall',art:C().enemies[ADD_ART[b.id]||'boneguard']?.art,hp,maxHP:hp,ac:11+act,damage:2+act+(b.kind==='boss'?1:0)};b.summonsUsed=(b.summonsUsed||0)+1;action.summonName=b.add.name;action.summonArt=b.add.art;action.summonHP=hp;action.target=b.add.name;action.story=b.name+' summons '+b.add.name+' ('+hp+' HP). It attacks on subsequent enemy turns. Destroy it with the reinforcement attack or focus on the main enemy.';
+        }
       }else if(key==='dread'){
         this._resolve(-Math.ceil(p.resolveDrain*(guard?.5:1)));this._corrupt(Math.ceil(p.corruptionGain*(guard?.5:1)));
         if(r.resolve===0){const n=guard?Math.ceil(p.exhaustedDamage/2):p.exhaustedDamage;action.damage=Math.min(r.hp,n);this._hp(-n);}
@@ -724,12 +813,22 @@
         }
         action.story+=' (d20 '+roll+signed(a)+' = '+total+' vs AC '+ac+').';
       }
+      // Reinforcements and poison deal visible secondary damage on later enemy turns.
+      // A newly summoned add does not attack until the following response; a defeated
+      // one disappears immediately. Guard blunts both forms of attrition.
+      const extra=[];
+      if(!s.glamour&&action.title!=='ENEMY ENTRANCED'&&r.hp>0){
+        if(wasPoisoned){const raw=2+Math.floor((r.floor-1)/12),n=Math.min(r.hp,guard?Math.ceil(raw/2):raw);this._hp(-n);extra.push({name:'Poison',damage:n});}
+        if(existingAdd&&b.add===existingAdd&&r.hp>0){const raw=existingAdd.damage,n=Math.min(r.hp,this._mitigate(guard?Math.ceil(raw/2):raw,'strike',guard));this._hp(-n);extra.push({name:existingAdd.name,damage:n});}
+      }
+      if(extra.length){action.secondaryDamage=extra;action.story+=' '+extra.map(x=>x.name+' deals '+x.damage+' HP damage'+(guard?' (guarded)':'')+'.').join(' ');}
       if(r.hp>before.hp-action.damage&&action.target===r.name&&action.damage>0){action.story+=r.racialSurvived&&!before.racialSurvived?' Relentless Endurance saves you at 1 HP.':' A life-saving relic restores your health.';}
+      b.turn++;this._intent();
       action.changes=this._changes(before,null);
       // _changes() tracks long-lived allies. Summon losses need a separate chip when dispelled.
       if(before.summon&&!b.summon&&action.target===before.summon&&action.damage>0)action.changes.push({label:before.summon+' HP',value:signed(-action.damage),tone:'loss'});
       this._log(action.title+': '+action.story);
-      b.turn++;this._intent();return action;
+      return action;
     }
     _winCombat(result){
       const r=this.run,b=r.combat,kind=b.kind,enemy=b.name;
@@ -958,7 +1057,13 @@
     }
     _combatAct(id){
       const r=this.run,b=r.combat,beforePlayer=this._before(),burning=this._classState().burning;
-      const {result,guard}=this._classCombatAct(id);
+      let result,guard;
+      if(id==='strike-add'&&b.add){
+        const a=b.add,p=this._addAttackProfile(),roll=this._roll(p.hit,a.ac,'attack'),damage=roll.ok?Math.min(a.hp,Math.max(1,this._die(p.die)+p.damage+(roll.critical?p.criticalBonus:0))):0;
+        a.hp-=damage;const killed=a.hp<=0;if(killed)b.add=null;
+        result=this._result(roll.ok?(roll.critical?'critical':'success'):'failure',killed?'REINFORCEMENT DEFEATED':roll.ok?'REINFORCEMENT HIT':'ATTACK MISSED',roll.ok?'You hit '+a.name+' for '+damage+' damage.'+(killed?' It collapses.':''):a.name+' evades your attack.',roll);
+        result.sfx=this._sfx('attack');guard=!!this._classState().ward;if(guard)this._classState().ward=0;
+      }else ({result,guard}=this._classCombatAct(id));
       if(!result)return this._result('choice','WAIT','You watch the shadows.');
       if(burning&&b.hp>0){const damage=Math.min(this._burnDamage(),b.hp);b.hp-=damage;this._classState().burning--;result.story+=' Cinder embers deal '+damage+' fire damage.';}
       this._log(result.title+': '+result.story+(result.roll!==undefined?' (d20 '+result.roll+signed(result.modifier)+' vs '+result.target+').':''));
@@ -1237,7 +1342,7 @@
       return {reachedFloor:r.floor,maxFloor:r.maxFloor,level:r.level,roomsCleared:r.roomsCleared||0,bosses:defeated.map(id=>({id,name:C().enemies[id]?.name||id})),essence:r.runEssence||0,relicCount:r.relics.length,newUnlocks:[...(r.newUnlocks||[])],ascendantUnlocked:!!r.ascendantJustUnlocked,difficulty:r.difficulty||'normal',victory:r.phase==='victory'};
     }
     getView(){
-      const r=this.run,m=this.meta,base={run:r,meta:m,devMode:this.devMode,result:r?.outcome||null,items:r?this._inventory():null,intent:r?.phase==='combat'?this._intentView():null,campaign:this._campaign(),classCombat:r?this._classView():null,raceTrait:r?this._raceView():null,perks:r?this._perkView():[],progression:r?this._progressionView():null,summary:this._summary()};
+      const r=this.run,m=this.meta,base={run:r,meta:m,devMode:this.devMode,result:r?.outcome||null,items:r?this._inventory():null,intent:r?.phase==='combat'?this._intentView():null,enemyConditions:r?.phase==='combat'?this._enemyConditions():[],campaign:this._campaign(),classCombat:r?this._classView():null,raceTrait:r?this._raceView():null,perks:r?this._perkView():[],progression:r?this._progressionView():null,summary:this._summary()};
       if(!r)return {...base,phase:'title',title:'The Ashen Spire',subtitle:'An expedition beyond the known world',story:'Choose a new expedition to enter the tower.',art:'art/spire.webp',options:[]};
       const phase=r.phase;
       let title='',subtitle='Floor '+r.floor+' / '+r.maxFloor,story='',art='art/crypts.webp',options=[];
@@ -1253,6 +1358,7 @@
         const weapon=this._gear('weapon');
         options=[
           ...this._classOptions(),
+          ...(this._expanded()&&b.add?[item('strike-add','Attack '+b.add.name,'D20 '+signed(this._addAttackProfile().hit)+' to hit · 1d8 '+signed(this._addAttackProfile().damage)+' damage. Defeat this reinforcement to stop its attacks.','Reinforcement',false,{roll:true,sfx:this._sfx('attack')})]:[]),
           item('guard','Guard','Gain +'+this._guardBonus()+' AC and halve incoming damage. Can dull dread pulses.','Defense',false,{sfx:this._sfx('guard')}),
           item('potion','Drink healing draught','Restore '+this._draughtRange()+' HP; the enemy takes its turn.','Healing',r.potions<=0||r.hp>=r.maxHP,{item:base.items.draught,sfx:this._sfx('potion')}),
           item('summon','Summon '+k.summon.name,'Costs 3 resolve. Once per encounter · lasts '+(3+this._bonus('summonTurns'))+' rounds.','Summon',b.summoned||r.resolve<3,{sfx:this._sfx('summon')})
@@ -1307,18 +1413,26 @@
       if(!this.devMode)return this.getView();
       const snap=this._devSnapshot;this.run=snap.run;this.meta=snap.meta;this._forced=null;this._devSnapshot=null;this.devMode=false;return this.getView();
     }
-    devJump(floor,kind='route'){
+    devJump(floor,kind='route',encounterId=''){
       if(!this.devMode)return this.getView();floor=whole(floor,1,CAMPAIGN_FLOORS);
       if(!this.run||terminal(this.run.phase))this.newRun({name:'Test Wanderer'});
       const r=this.run;
       // A sandbox can test the expanded content from any legacy save, with no persistent migration.
-      if(r.maxFloor!==CAMPAIGN_FLOORS&&(floor>r.maxFloor||['levelup','feat'].includes(kind)||['library','alchemy','trial'].includes(kind))){r.maxFloor=CAMPAIGN_FLOORS;r.difficulty='normal';r.perks={};r.pendingPerks=0;r.pendingFeats=[];r.featChoices=[];r.progressionVersion=1;r.defeatedBosses=[];}
+      if(r.maxFloor!==CAMPAIGN_FLOORS&&(floor>r.maxFloor||['levelup','feat'].includes(kind)||['library','alchemy','trial'].includes(kind)||C().enemies[encounterId]?.expandedOnly||C().events.some(e=>e.id===encounterId&&e.expandedOnly))){r.maxFloor=CAMPAIGN_FLOORS;r.difficulty='normal';r.perks={};r.pendingPerks=0;r.pendingFeats=[];r.featChoices=[];r.progressionVersion=1;r.defeatedBosses=[];this._migrateVariety();}
       this._refreshUses(true);if(r.hp<=0)this.devRefill();r.floor=floor-1;r.path=r.path.filter(p=>p.floor<floor);r.outcome=null;r.pendingPerks=0;r.pendingFeats=[];delete r.levelupResumeDoors;
       if(kind==='route'){this._route();return this.getView()}
       if(kind==='levelup'||kind==='feat'){r.floor=Math.min(floor,r.maxFloor-1);if(kind==='feat'){const level=FEAT_LEVELS.find(n=>!(r.featChoices||[]).some(f=>f.level===n));if(level){if(r.level<level)this._xp((level-3)*this._levelStep()-r.xp);r.pendingPerks=0;r.pendingFeats=[level];}}else r.pendingPerks=1;this._route();return this.getView()}
       if(!['combat','elite','boss','merchant','rest','treasure','reward',...EVENT_KINDS].includes(kind))kind='combat';
       if(kind==='reward'){r.floor=floor;r.room=null;r.combat=null;this._prepareReward('elite');return this.getView()}
-      this._enterRoom(this._door(kind,floor,0));return this.getView();
+      const door=this._door(kind,floor,0);
+      // Developer-only overrides are deliberately isolated and require depth/type compatibility.
+      const foe=C().enemies[encounterId],scene=C().events.find(e=>e.id===encounterId);
+      if(foe&&['combat','elite','boss'].includes(kind)&&foe.kind===(kind==='combat'?'normal':kind)&&this._campaignAllows(foe)&&(kind==='boss'?C().acts.find(a=>floor<=a.end)?.bossPool?.includes(encounterId):this._atDepth(foe,floor))){
+        door.enemy=encounterId;door.label=foe.name;door.desc=foe.desc;door.art=foe.art;door.enemyPreview=this._enemyStats(encounterId,floor);
+      }else if(scene&&(scene.roomKind||'event')===kind&&this._campaignAllows(scene)&&this._atDepth(scene,floor)){
+        door.eventId=scene.id;door.label=scene.title;door.art=scene.art;door.desc=scene.preview||scene.story;
+      }
+      this._enterRoom(door);return this.getView();
     }
     devRoll(value){
       if(!this.devMode)return this.getView();

@@ -20,13 +20,13 @@ test('60 unique floor names, artwork and five contiguous acts',()=>{
   assert.equal(new Set(C.floors.map(f=>f.name)).size,60);
   for(let i=0;i<5;i++){assert.equal(C.acts[i].start,12*i+1);assert.equal(C.acts[i].end,gates[i]);assert.equal(C.enemies[bossIds[i]].kind,'boss')}
   const images=[...C.floors.slice(36).map(f=>f.art),...Object.values(C.enemies).filter(f=>f.expandedOnly).map(f=>f.art)];
-  assert.equal(images.length,40);assert.equal(new Set(images).size,40);
+  assert.equal(images.length,60);assert.equal(new Set(images).size,60);
   const hashes=new Set(images.map(p=>{const data=fs.readFileSync(path.join(dist,p));assert(data.length>1000,p);assert.equal(data.toString('ascii',8,12),'WEBP');return crypto.createHash('sha256').update(data).digest('hex')}));
-  assert.equal(hashes.size,40,'new maps/enemies must use distinct art');
+  assert.equal(hashes.size,60,'new maps/enemies must use distinct art');
 });
 test('Two original late-act encounter pools obey depth and every boss escalates',()=>{
   const {e}=fresh(),foes=Object.entries(C.enemies).filter(([,f])=>f.expandedOnly);
-  assert.equal(foes.length,16);
+  assert.equal(foes.length,36);
   const seen=new Set();
   for(let floor=37;floor<=59;floor++){
     if(gates.includes(floor))continue;
@@ -38,24 +38,24 @@ test('Two original late-act encounter pools obey depth and every boss escalates'
       seen.add(id);
     }
   }
-  assert.equal(seen.size,14);
+  assert.equal(seen.size,18);
   const bosses=gates.map((floor,i)=>e._enemyStats(bossIds[i],floor));for(let i=1;i<5;i++){assert(bosses[i].hp>bosses[i-1].hp);assert(bosses[i].ac>=bosses[i-1].ac);assert(bosses[i].attack>=bosses[i-1].attack)}
   e.run.difficulty='ascendant';for(let i=0;i<5;i++){const q=e._enemyStats(bossIds[i],gates[i]);assert.equal(q.hp,Math.ceil(bosses[i].hp*1.2));assert.equal(q.ac,bosses[i].ac+1);assert.equal(q.attack,bosses[i].attack+1)}
 });
 test('New bosses have correct named intent predictions and enraged patterns',()=>{
   const {e}=fresh();e.enterDev();
   for(const floor of [48,60]){
-    e.devJump(floor,'boss');const id=bossIds[gates.indexOf(floor)],b=e.run.combat,foe=C.enemies[id];
+    const id=bossIds[gates.indexOf(floor)];e.devJump(floor,'boss',id);const b=e.run.combat,foe=C.enemies[id];
     assert.equal(b.id,id);
     for(const enraged of [false,true]){
       b.hp=enraged?Math.floor(b.maxHP*.4):b.maxHP;
       for(let turn=1;turn<=5;turn++){
         b.turn=turn;e._intent();
         const intent=e.getView().intent;
-        assert(intent.title.includes(foe.intentNames[intent.key]),intent.title);
+        if(foe.intentNames[intent.key])assert(intent.title.includes(foe.intentNames[intent.key]),intent.title);else assert(intent.title);
         assert.equal(intent.enraged,enraged);assert(intent.summary&&intent.guardText&&intent.targetText);
         if(intent.key==='dread'){assert(intent.resolveDrain>0&&intent.corruptionGain>0);assert(intent.guardPrediction.resolveLoss<=intent.prediction.resolveLoss)}
-        else{assert(intent.damageMax>=intent.damageMin&&intent.guardDamageMax<=intent.damageMax);}
+        else if(['strike','heavy'].includes(intent.key)){assert(intent.damageMax>=intent.damageMin&&intent.guardDamageMax<=intent.damageMax);}else assert(intent.summary);
       }
     }
   }
@@ -75,7 +75,7 @@ test('Imported 10/15-floor fixtures retain finale; existing 36-floor save remain
     assert(!e._perkOptions().some(o=>o.id==='perk-executioner'));
     const saved=store.snapshot();e.enterDev();e.devJump(len,'boss');assert.equal(e.run.combat.id,'sovereign');winCombat(e);assert.equal(e.run.phase,'victory');e.exitDev();
     assert.equal(e.run.maxFloor,len);assert.equal(store.snapshot(),saved);
-    e.enterDev();e.devJump(60,'boss');assert.equal(e.run.maxFloor,60);assert.equal(e.run.combat.id,'hollow-emperor');e.exitDev();assert.equal(e.run.maxFloor,len);assert.equal(store.snapshot(),saved);
+    e.enterDev();e.devJump(60,'boss','hollow-emperor');assert.equal(e.run.maxFloor,60);assert.equal(e.run.combat.id,'hollow-emperor');e.exitDev();assert.equal(e.run.maxFloor,len);assert.equal(store.snapshot(),saved);
   }
 });
 test('Long-campaign guardian preparation is stronger without altering original 36-floor tuning',()=>{
@@ -85,7 +85,7 @@ test('Long-campaign guardian preparation is stronger without altering original 3
   e.run.maxFloor=36;
   const original=gates.slice(0,3).map((f,i)=>copy(e._enemyStats(bossIds[i],f)));
   assert.deepEqual(original,expectedOld);
-  assert.deepEqual(expanded.map(x=>x.hp),[87,167,295]);
+  assert.deepEqual(expanded.map(x=>x.hp),[87,174,315]);
   e.enterDev();e.devJump(11,'rest');e.devSet({hp:1,potions:0});let max=e.run.maxHP;
   assert(e.getView().options.find(o=>o.id==='rest-heal').description.includes('28%'));
   action(e,'rest-heal');assert.equal(e.run.hp,1+Math.ceil(max*.28));assert.equal(e.run.potions,0);
@@ -132,7 +132,7 @@ test('Play all 60 floors from beginning through all five bosses in real route se
     if(v.phase==='route'){
       const d=r.doors.find(d=>d.kind==='boss')||r.doors.find(d=>d.kind==='combat')||r.doors[0];
       assert(d);assert.equal(d.floor,previous+1);assert.equal(v.campaign.act,Math.ceil(d.floor/12));assert.equal(v.campaign.endFloor,gates[v.campaign.act-1]);
-      if(gates.includes(d.floor)){assert.equal(r.doors.length,1);assert.equal(d.enemy,bossIds[gates.indexOf(d.floor)])}
+      if(gates.includes(d.floor)){assert.equal(r.doors.length,1);assert.equal(d.enemy,r.gateBosses[d.floor])}
       id=d.id;previous=d.floor;visits++;
     }else if(v.phase==='combat'){winCombat(e);assert.notEqual(e.run.phase,'defeat');if(gates.includes(r.floor)&&r.floor!==60)assert.equal(e.run.phase,'reward');continue}
     else if(v.phase==='merchant')id='continue';
@@ -142,7 +142,7 @@ test('Play all 60 floors from beginning through all five bosses in real route se
     else id=opts[0].id;
     action(e,id);
   }
-  assert.equal(e.run.phase,'victory');assert.equal(visits,60);assert.equal(e.run.path.length,60);assert.deepEqual(copy(e.run.defeatedBosses),copy(bossIds));assert.equal(e.run.level,16);
+  assert.equal(e.run.phase,'victory');assert.equal(visits,60);assert.equal(e.run.path.length,60);assert.deepEqual(copy(e.run.defeatedBosses),gates.map(f=>e.run.gateBosses[f]));assert.equal(e.run.level,16);
   // The sandbox completion is never written to normal progression.
   assert.equal(store.snapshot(),snapshot);e.exitDev();assert.equal(e.run.floor,0);assert.equal(store.snapshot(),snapshot);
 });

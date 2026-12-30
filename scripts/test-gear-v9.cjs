@@ -49,7 +49,7 @@ check('Armor rank alternates +AC and physical damage reduction; reduction applie
     assert.equal(comparison(o.item,'Damage reduction change'),n%2===0?'+1':'+0');
     e.act(o.id);assert.equal(r.ac,baseAC+Math.ceil(n/2));assert.equal(e._mitigate(10,'strike',false),10-Math.floor(n/2));
   }
-  e._enterRoom(e._door('combat',10,0));r.combat.intentKey='strike';e._die=n=>n;
+  e._enterRoom(e._door('combat',10,0));r.combat.intentKey='strike';r.combat.intentProfile={...r.combat.intentProfile,key:'strike'};e._die=n=>n;
   const b=r.combat,p=e._enemyPlan(),raw=b.die+p.bonus+Math.ceil(b.die/2);r.hp=r.maxHP=500;
   const action=e._enemyTurn(false);assert.equal(action.damage,raw-2);assert.equal(r.hp,500-raw+2);
 });

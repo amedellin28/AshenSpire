@@ -82,7 +82,7 @@ test('A complete sixty-floor sandbox climb defeats all five bosses and reaches t
   else if(v.phase==='merchant'||v.phase==='rest')action(e,o=>o.id==='continue');
   else assert.fail('Unexpected phase '+v.phase);
  }
- assert.equal(e.run.phase,'victory');assert.deepEqual([...bosses],['gravewarden','astral-architect','sovereign','salt-leviathan','hollow-emperor']);assert.equal(floors.size,61);assert.equal(store.snapshot(),snapshot);
+ assert.equal(e.run.phase,'victory');assert.deepEqual([...bosses],Array.from(C.acts,a=>e.run.gateBosses[a.end]));assert.equal(floors.size,61);assert.equal(store.snapshot(),snapshot);
  e.exitDev();assert.equal(e.run.floor,0);
 });
 test('A real expedition defeat persists meta once; unlocks aren’t changed by a reload',()=>{
@@ -121,7 +121,7 @@ test('Dread pulse reports resource loss and no fictional attack roll',()=>{
  for(let n=0;n<10&&e.run.combat.intentKey!=='dread';n++){action(e,o=>o.id==='guard');e.devRefill()}
  assert.equal(e.run.combat.intentKey,'dread');e.devSet({resolve:1});const before={hp:e.run.hp,resolve:e.run.resolve,corruption:e.run.corruption};
  const v=action(e,o=>o.id==='guard');const a=v.result.enemyAction;
- assert.equal(a.tone,'dread');assert.equal(a.roll,undefined);assert.equal(a.resolveLoss,before.resolve-e.run.resolve);assert.equal(a.corruptionGain,e.run.corruption-before.corruption);assert.equal(a.damage,before.hp-e.run.hp);assert(a.resolveLoss>0&&a.corruptionGain>0);
+ assert.equal(a.tone,'dread');assert.equal(a.roll,undefined);assert.equal(a.resolveLoss,before.resolve-e.run.resolve);assert.equal(a.corruptionGain,e.run.corruption-before.corruption);assert.equal(a.damage+(a.secondaryDamage||[]).reduce((n,x)=>n+x.damage,0),before.hp-e.run.hp);assert(a.resolveLoss>0&&a.corruptionGain>0);
 });
 test('A killing blow cannot trigger an enemy retaliation',()=>{
  const {e}=fresh({seed:92,startingRelic:'ember-charm'});e.enterDev();e.devJump(1,'combat');e.run.combat.hp=1;e.devRoll(20);const v=action(e,o=>o.id==='attack');
@@ -142,7 +142,7 @@ test('Every relic, gear piece, starter weapon, armor and supply has distinct art
  }
  assert.equal(hashes.size,ids.length,'duplicate artwork');
 });
-test('The enemy telegraph is stable and matches the actual next strike or dread pulse',()=>{
+test('The enemy telegraph is stable and matches the actual next action',()=>{
  const keys=new Set();
  for(const floor of [1,6,12,18,24,30,36]){
   const {e}=fresh({seed:100+floor,startingRelic:'ember-charm'});
@@ -157,13 +157,13 @@ test('The enemy telegraph is stable and matches the actual next strike or dread 
    if(p.key==='dread'){
     assert.equal(a.tone,'dread');assert.equal(a.resolveLoss,Math.min(before.resolve,Math.ceil(p.resolveDrain/2)));
     assert.equal(a.corruptionGain,Math.min(100-before.corruption,Math.ceil(p.corruptionGain/2)));
-   }else{
-    assert.equal(a.modifier,p.attack);assert.equal(a.targetAC,e.run.ac+4);
+   }else if(['strike','heavy'].includes(p.key)){
+    assert.equal(a.modifier,p.attack);assert.equal(a.targetAC,p.guardAC);
     if(a.damage>0){assert(a.damage<=Math.ceil(p.criticalMax/2));assert(a.damage<=before.hp);}
-   }
+   }else{assert(['buff','debuff','summon'].includes(a.tone));assert(a.roll===undefined);}
   }
  }
- assert.deepEqual([...keys].sort(),['dread','heavy','strike']);
+ assert(['dread','heavy','strike'].every(k=>keys.has(k)));assert(keys.size>=6);
 });
 test('Starter weapons and armor have truthful descriptions and individual art',()=>{
  for(const cls of Object.keys(C.classes)){
@@ -218,7 +218,7 @@ test('New upper-floor encounters have floor-aware distinct boss and enemy pools'
  }
  assert(ids.size>=4,'new upper act enemy pool is too small');
  for(const [floor,id] of [[12,'gravewarden'],[24,'astral-architect'],[36,'sovereign']]){
-  e.devJump(floor,'boss');assert.equal(e.run.combat.id,id);
+  e.devJump(floor,'boss',id);assert.equal(e.run.combat.id,id);
  }
 });
 test('Earned level-up specialization appears after loot and survives reload with correct combat stats',()=>{

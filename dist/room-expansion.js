@@ -264,4 +264,106 @@
       check('Hold a vigil before the final stair','WIS check. Success: +1 Wisdom (maximum 20), +4 maximum HP and 4 current HP; 30 XP. Failure: lose 4 Resolve.','WIS',17,{statBoost:{stat:'WIS',amount:1},maxHP:4,xp:30,story:'You stand before the fire until the quiet it gives you becomes a part of you.'},{resolve:-4,story:'You cannot banish the memories pressing into your thoughts. You leave, unsettled but alive.'}),
       leave('Carry the memory into the dark','The flame remains as small and bright as when you entered.')
     ]);
+
+  // v0.10 — conversations and bargains distributed across the five realms.
+  const scene=(id,roomKind,minFloor,maxFloor,title,name,role,preview,story,options)=>{
+    C.events.push({id:'v10-'+id,roomKind,minFloor,maxFloor,title,npc:{name,role},preview,story,options,expandedOnly:true,legacyMinFloor:null,art:'art/event-v10-'+id+'.webp'});
+  };
+  const spend=(label,description,effect)=>choice(label,description,effect);
+  scene('mapmaker','event',1,11,'The Cartographer’s Debt','Edda Flint','Surveyor of the lost stair','A stranded cartographer trades a brass compass and knowledge for aid.','Edda kneels amid strips of parchment pinned to the gatehouse wall. A line of dried blood leads from her pack to a passage she has crossed out. “I cannot map what moves,” she whispers. “But I can tell you where not to step. Help me finish this chart.”',[
+    check('Decipher the shifting map','INT DC 12 · Success: 18 XP and 12 gold. Failure: lose 2 resolve.','INT',12,{xp:18,gold:12,story:'You align the moving corridors; Edda shares the coin hidden in a forgotten niche.'},{resolve:-2,story:'The lines crawl off the parchment and into your thoughts.'}),
+    spend('Buy her expedition notes','Spend 12 gold. Gain 1 Wisdom and 10 XP.',{gold:-12,statBoost:{stat:'WIS',amount:1},xp:10,story:'Her careful annotations teach you to notice stone that breathes.'}),
+    spend('Offer a healing draught','Spend 1 draught. Restore 4 resolve and gain 18 XP.',{potions:-1,resolve:4,xp:18,story:'Edda stitches her wound and shares the story of her first ascent.'}),
+    leave('Let her finish alone','Edda waves you onward with an ink-stained hand.')
+  ]);
+  scene('red-ferryman','event',2,11,'The Toll of Red Water','Marlowe','Ferryman of the blocked canal','A ferryman has caught a purse in the wreckage, but something holds it below.','A red-haired ferryman stands ankle-deep in black water, coaxing a rope through a grate. “Something down there has mistaken my cargo for supper.” Marlowe offers a share of his find if you lend a hand. The current pulses in time with your heartbeat.',[
+    check('Haul the sunken cargo','STR DC 13 · Success: 23 gold. Failure: lose 6 HP.','STR',13,{gold:23,story:'You drag the cargo clear; Marlowe divides the purse.'},{hp:-6,story:'A hooked shard rakes your arm as the rope slips.'}),
+    check('Slip through the sluice','DEX DC 12 · Success: 1 draught and 14 XP. Failure: lose 3 HP.','DEX',12,{potions:1,xp:14,story:'You retrieve a sealed flask from a safe pocket.'},{hp:-3,story:'The narrow gate grates your shoulder.'}),
+    spend('Pay for passage and provisions','Spend 10 gold. Heal 8 HP and gain 6 XP.',{gold:-10,hp:8,xp:6,story:'He ferries you around the ruin and offers hard bread.'}),
+    leave('Find another way','Marlowe returns to his rope.')
+  ]);
+  scene('wax-keeper','shrine',2,11,'The Keeper of Last Candles','Sister Vellum','Wax shrine tender','A candle-maker keeps the memories of fallen travelers.','An elderly keeper arranges hundreds of short candles on a stone shelf. Each wick burns a different shade of blue. Vellum offers one to you, marked with a name you do not recognize. “It is not the dead you owe. It is the life you have left.”',[
+    spend('Light a remembrance','Spend 8 gold. Recover 5 resolve and remove 8 corruption.',{gold:-8,resolve:5,corruption:-8,story:'A warm flame settles the voices in your head.'}),
+    check('Read the hidden dedication','WIS DC 13 · Success: 20 XP and remove 8 corruption. Failure: lose 2 resolve.','WIS',13,{xp:20,corruption:-8,story:'You read the name correctly. The shrine grows gentle.'},{resolve:-2,story:'The dedication fades when spoken.'}),
+    spend('Give a draught to the keeper','Spend 1 draught. Gain 18 gold and restore 2 resolve.',{potions:-1,gold:18,resolve:2,story:'Vellum trades a pilgrim’s offering for your medicine.'}),
+    leave('Bow to the candles','Vellum adds a wick to the shelf as you leave.')
+  ]);
+  scene('locksmith','trap',13,23,'The Locksmith’s Dilemma','Nim Brass','Mechanism locksmith','A locksmith asks for help disarming a vault trap.','Nim’s workbench blocks the corridor. Three brass locks hang from a spring-loaded box, each ticking at a different speed. “I can open anything,” Nim insists. “Except this thing, apparently.” The box occasionally exhales a bright spark.',[
+    check('Catch the tumbling pins','DEX DC 14 · Success: 24 gold and 18 XP. Failure: lose 8 HP.','DEX',14,{gold:24,xp:18,story:'The last pin clicks; Nim splits the hidden coin.'},{hp:-8,story:'A spring launches a sharp bolt.'}),
+    check('Solve the lock sequence','INT DC 14 · Success: 2 draughts. Failure: lose 3 resolve.','INT',14,{potions:2,story:'You decipher the rhythm and extract two tonics.'},{resolve:-3,story:'The gears start whispering false answers.'}),
+    spend('Purchase a safety route','Spend 8 gold. Restore 5 HP and 2 resolve.',{gold:-8,hp:5,resolve:2,story:'Nim points out a passage that avoids the springs.'}),
+    leave('Walk around the workbench','Nim sets another tool against the box.')
+  ]);
+  scene('clockmaker','library',13,23,'The Hour That Went Missing','Master Sef','Clockkeeper','A clockmaker measures minutes that vanished from the Spire.','Sef sits in a room full of clocks whose hands all point in different directions. He opens a small velvet case; inside, a pocket watch ticks backward. “The tower stole an hour from my life. I would like to know whether it spent it wisely.”',[
+    check('Reconstruct the missing hour','INT DC 15 · Success: 28 XP and 15 gold. Failure: lose 3 resolve.','INT',15,{xp:28,gold:15,story:'The watch turns forward; one lost hour returns as a clear memory.'},{resolve:-3,story:'You glimpse a minute that should not exist.'}),
+    spend('Study his precision lessons','Spend 18 gold. Gain 1 Dexterity and 15 XP.',{gold:-18,statBoost:{stat:'DEX',amount:1},xp:15,story:'Sef teaches you the art of timing the smallest movement.'}),
+    spend('Rest in the slow chamber','Restore 4 resolve and 5 HP.',{resolve:4,hp:5,story:'The watches quiet while you rest.'}),
+    leave('Leave time undisturbed','Sef shuts the velvet case.')
+  ]);
+  scene('herbal-merchant','alchemy',13,24,'The Glasshouse Bargain','Mira Verdigris','Glasshouse herbalist','A trader cultivates strange restorative leaves in warm glass vats.','Mira pulls a long green stem from a brass planter. Its petals unfold into miniature lanterns. “The machinery eats sunlight. These little ones eat machinery.” Her shelves contain medicines, salts and one surprisingly sweet-smelling brew.',[
+    spend('Buy a restorative tincture','Spend 18 gold. Gain 2 draughts and heal 6 HP.',{gold:-18,potions:2,hp:6,story:'Mira seals two vials and offers a taste.'}),
+    spend('Trade a draught for pure salts','Spend 1 draught. Remove 16 corruption and gain 3 resolve.',{potions:-1,corruption:-16,resolve:3,story:'The salts dissolve like clean rain.'}),
+    check('Help harvest the volatile leaf','WIS DC 14 · Success: 20 gold and 16 XP. Failure: lose 5 HP.','WIS',14,{gold:20,xp:16,story:'You cut the stem before its defenses ignite.'},{hp:-5,story:'Hot sap stings your fingers.'}),
+    leave('Browse without buying','Mira waves you on.')
+  ]);
+  scene('mirror-oracle','rift',25,35,'The Oracle Without Reflection','Saela','Exiled mirror oracle','A mirror oracle offers three dangerous prophecies.','Every mirror in the ruined gallery shows you except one. Saela stands before the blank pane. “My reflection left first. Yours may follow unless you bargain carefully.” Three silver fragments float above her palm.',[
+    check('Read the future fragment','WIS DC 15 · Success: 30 XP and 20 gold. Failure: gain 7 corruption.','WIS',15,{xp:30,gold:20,story:'You see a hidden offering, and Saela helps you retrieve it.'},{corruption:7,story:'A vision clings to the back of your eyes.'}),
+    spend('Buy a clear omen','Spend 20 gold. Restore 6 resolve and remove 10 corruption.',{gold:-20,resolve:6,corruption:-10,story:'The silver fragment becomes clear.'}),
+    spend('Embrace the dangerous vision','Gain 25 gold and 20 XP; gain 5 corruption.',{gold:25,xp:20,corruption:5,story:'You accept one impossible memory for a glimpse of treasure.'}),
+    leave('Refuse the prophecy','Saela steps into the blank mirror.')
+  ]);
+  scene('oath-knight','trial',25,35,'The Broken Oathstone','Dame Asha','Knight of a vanished order','A knight challenges you to prove an oath is still worth keeping.','Dame Asha holds a glowing oathstone in battered gauntlets. The sigil on her shield has burned away. “The Crown has spared none of us. Show me what a promise means when there is nobody left to witness it.”',[
+    check('Endure the oathstone','CON DC 15 · Success: 1 Constitution and 24 XP. Failure: lose 10 HP.','CON',15,{statBoost:{stat:'CON',amount:1},xp:24,story:'The stone warms; Asha honors your endurance.'},{hp:-10,story:'The stone burns through your glove.'}),
+    check('Speak what you still believe','CHA DC 15 · Success: 24 XP and restore 5 resolve. Failure: lose 3 resolve.','CHA',15,{xp:24,resolve:5,story:'Asha listens and bows her head.'},{resolve:-3,story:'The words falter and the stone dims.'}),
+    spend('Donate toward her pilgrimage','Spend 18 gold. Heal 12 HP and remove 5 corruption.',{gold:-18,hp:12,corruption:-5,story:'She shares a guarded meal and old prayers.'}),
+    leave('Pass without swearing','Asha returns to her vigil.')
+  ]);
+  scene('violinist','camp',25,35,'The Last Song in the Hall','Liora Reed','Wandering violinist','A minstrel performs a melody that makes the hollow halls feel human.','Liora plays a battered violin beside a circle of candles. A faint rhythm drifts through the stone even after her bow stops. “I play for the ones who are still climbing,” she says. “Sit, if you are tired.”',[
+    spend('Listen to the whole song','Restore 6 resolve and heal 6 HP.',{resolve:6,hp:6,story:'The familiar melody quiets the tower’s music.'}),
+    check('Perform a duet','CHA DC 14 · Success: 25 XP and 20 gold. Failure: lose 2 resolve.','CHA',14,{xp:25,gold:20,story:'She shares the audience’s old coin purse.'},{resolve:-2,story:'The hall steals the last note.'}),
+    spend('Trade for travel supplies','Spend 16 gold. Gain 2 draughts.',{gold:-16,potions:2,story:'Liora packs two vials into your bag.'}),
+    leave('Leave a quiet bow','The song follows you to the next stair.')
+  ]);
+  scene('coral-trader','event',37,47,'The Coral Collector','Koro','Reef trader','A coral merchant offers salvage from submerged ships.','Koro arranges bright coral beside drowned coins in a converted ship’s cabin. “The tide returns everything eventually,” he says, shaking a small cage of pearls. Among his salvage lie a waterproof satchel and a handful of old royal seals.',[
+    check('Identify valuable salvage','INT DC 16 · Success: 35 gold and 20 XP. Failure: lose 4 resolve.','INT',16,{gold:35,xp:20,story:'You recognize a royal seal; Koro pays handsomely.'},{resolve:-4,story:'The seals seem to change script as you look.'}),
+    spend('Buy waterproof supplies','Spend 24 gold. Gain 3 draughts.',{gold:-24,potions:3,story:'Koro hands you three sealed flasks.'}),
+    spend('Trade a draught for ship coin','Spend 1 draught. Gain 19 gold and restore 2 resolve.',{potions:-1,gold:19,resolve:2,story:'The merchant needs medicine and pays in salt coins.'}),
+    leave('Return to the flooded stair','Koro offers a final cheerful wave.')
+  ]);
+  scene('sea-priest','shrine',37,47,'The Bells Beneath the Water','Father Neris','Tide chapel priest','A sea priest rings spectral bells for sailors lost without graves.','Neris stands where a nave sinks into black water. Three bells float beneath the surface, tolling without moving. “Each one remembers a soul who never came ashore.” The priest offers a moment of calm, if you can withstand the memories.',[
+    spend('Offer a coin to the bells','Spend 18 gold. Remove 20 corruption and restore 5 resolve.',{gold:-18,corruption:-20,resolve:5,story:'The bells ring clear; for a moment your memories are your own.'}),
+    check('Witness the drowned memories','WIS DC 16 · Success: 28 XP and heal 12 HP. Failure: gain 8 corruption.','WIS',16,{xp:28,hp:12,story:'You return from the vision with a steady pulse.'},{corruption:8,story:'A voice from the deep follows you.'}),
+    spend('Take a moment of silence','Restore 4 resolve.',{resolve:4,story:'Neris closes his eyes and falls silent.'}),
+    leave('Leave the sailors to their rest','The priest returns to his bells.')
+  ]);
+  scene('pearl-diver','trial',37,47,'The Diver’s Breath','Vara Deepwell','Pearl hunter','A pearl diver shares a challenge under impossible pressure.','Vara kneels at the edge of a pool, tightening her boots with bronze wire. “The pearls below are not precious because they are rare. They are precious because someone had to come back.” Her diving line stretches into darkness.',[
+    check('Dive for the sealed pearl','CON DC 16 · Success: 30 gold, 1 draught, 24 XP. Failure: lose 12 HP.','CON',16,{gold:30,potions:1,xp:24,story:'You emerge with a sealed pearl and an old tonic.'},{hp:-12,story:'The pressure compresses your lungs painfully.'}),
+    check('Guide her from the surface','DEX DC 15 · Success: 22 gold and 20 XP. Failure: lose 6 HP.','DEX',15,{gold:22,xp:20,story:'You keep her line safe while she retrieves the catch.'},{hp:-6,story:'The line lashes back across your forearm.'}),
+    spend('Share provisions and rest','Spend 20 gold. Heal 14 HP and restore 3 resolve.',{gold:-20,hp:14,resolve:3,story:'Vara splits her supplies and offers you fresh air.'}),
+    leave('Decline the dive','She checks the line and descends alone.')
+  ]);
+  scene('star-cartographer','event',49,59,'The Missing Constellation','Alnit','Celestial cartographer','A cartographer plots stars that the Spire has erased.','Alnit unfolds a map made from midnight cloth; its pinpricks of light dim as you look at them. “The summit is not the last place in the sky,” they say. “It is the last place that remembers the sky.” A tiny compass points somewhere beyond the ceiling.',[
+    check('Recover the hidden star','INT DC 17 · Success: 38 XP and 30 gold. Failure: lose 5 resolve.','INT',17,{xp:38,gold:30,story:'A star reappears. Alnit pays for the revelation.'},{resolve:-5,story:'Your thoughts wander into the map’s empty space.'}),
+    spend('Study celestial navigation','Spend 28 gold. Gain 1 Wisdom and 20 XP.',{gold:-28,statBoost:{stat:'WIS',amount:1},xp:20,story:'You learn to navigate by absence as well as light.'}),
+    spend('Take a moment beneath the chart','Restore 5 resolve and remove 8 corruption.',{resolve:5,corruption:-8,story:'The cloth glimmers like a sky before the eclipse.'}),
+    leave('Bid the cartographer farewell','Alnit rolls the chart around a small silver pin.')
+  ]);
+  scene('deserter','camp',49,59,'The Legionary’s Choice','Ser Kael','Starless deserter','A lone deserter shelters behind the armor racks.','Kael has removed the insignia from his silver armor. A pile of broken swords lies beside a cooking fire. “I stood watch for a king whose name I can no longer pronounce. I think I have served enough.” He gestures to a place beside the embers.',[
+    spend('Share the deserter’s meal','Heal 15 HP and restore 3 resolve.',{hp:15,resolve:3,story:'Kael shares stew and a story from before the tower.'}),
+    check('Learn the legion’s defenses','STR DC 17 · Success: 30 XP and 22 gold. Failure: lose 6 HP.','STR',17,{xp:30,gold:22,story:'He shows you how to pry armor apart.'},{hp:-6,story:'A heavy practice stroke knocks you backward.'}),
+    spend('Buy surviving medical supplies','Spend 26 gold. Gain 3 draughts.',{gold:-26,potions:3,story:'Kael salvages some sealed battlefield supplies.'}),
+    leave('Respect his solitude','Kael watches the fire as you go.')
+  ]);
+  scene('blind-librarian','library',49,59,'The Unwritten Index','Ossa','Blind keeper of the last archive','A blind librarian preserves books that no longer have titles.','Books turn in the air around Ossa’s chair. She reaches for them without looking. “They have erased the titles, but not the weight of the words.” A leather volume comes to rest on the table before you.',[
+    spend('Study an erased discipline','Spend 28 gold. Gain 1 Intelligence and 22 XP.',{gold:-28,statBoost:{stat:'INT',amount:1},xp:22,story:'Ossa teaches you to remember what the tower forgets.'}),
+    check('Read a book without words','WIS DC 17 · Success: 36 XP and remove 12 corruption. Failure: lose 4 resolve.','WIS',17,{xp:36,corruption:-12,story:'You understand the story without a single sentence.'},{resolve:-4,story:'The silence becomes too heavy.'}),
+    spend('Rest among the floating volumes','Recover 5 resolve and 8 HP.',{resolve:5,hp:8,story:'Ossa closes the book as you sleep for a moment.'}),
+    leave('Return the volume','Ossa hums and places it back among its fellows.')
+  ]);
+  scene('shadow-trader','rift',49,59,'The Merchant of Silhouettes','Vey','Trader of forbidden remnants','A strange figure trades in the shadow cast by relics.','Vey is visible only where the violet lantern fails to reach. Behind a curtain of black silk, jars hold silhouettes of things long lost. “I can give you a little of what the tower took. The price is never quite what you expect.”',[
+    spend('Exchange coin for clarity','Spend 26 gold. Remove 20 corruption and restore 4 resolve.',{gold:-26,corruption:-20,resolve:4,story:'Vey returns a piece of your shadow; you feel steadier.'}),
+    check('Identify the false silhouette','INT DC 17 · Success: 40 gold and 24 XP. Failure: gain 9 corruption.','INT',17,{gold:40,xp:24,story:'You expose a counterfeit shadow; Vey pays for your silence.'},{corruption:9,story:'A shadow slides into yours.'}),
+    spend('Accept a dangerous payment','Gain 34 gold and 1 draught; gain 6 corruption.',{gold:34,potions:1,corruption:6,story:'The jar is warm and its coin is real, but the darkness lingers.'}),
+    leave('Leave your shadow untouched','Vey disappears as the lantern flickers.')
+  ]);
 })();

@@ -1,6 +1,8 @@
 # The Ashen Spire
 An original D&D-inspired turn-based roguelite, independent of The Long Night campaign.
 
+**v0.10 — Guardians of the Shifting Spire** adds randomized guardian pools, diverse regional NPCs and monster tactics to the 60-floor campaign.
+
 **v0.9 — Arms of the Spire** expands the 60-floor expedition with repeatable equipment tempering, a deeper class-exclusive loot pool, new illustrated relics, and more rewarding elite victories. Narrative comes first in each encounter. Four original victory cues celebrate skirmishes, elites, guardians, and the summit while separate persistent Music and SFX sliders control loudness. Existing save lengths and earned progress are preserved; game progress and permanent unlocks remain local to the browser.
 
 ## Play locally
@@ -157,3 +159,15 @@ node scripts/simulate-game.cjs 8
 - Existing 60-floor runs gain the new gear system and keep their earned items and progress. Legacy 10-, 15- and 36-floor campaigns retain their original loot and forge rules.
 - Dedicated automated tests cover repeatable rank scaling, migration, free and paid enhancement, curated loot, all 32 new artwork assets, narrative order, actual manual victory reveals, persisted audio controls and soundtrack ducking.
 - Late guardian pressure increases on floors 36, 48 and 60 while the new equipment ranks remain fully effective. The final seeded simulation produced 36/64 victories (56.3%), zero stalls, and all 39 summit attempts reached level 16 and selected the final feat. This is an automated heuristic, not measured human win rates; further hands-on balancing is encouraged.
+
+
+## v0.10 — Guardians of the Shifting Spire
+
+- Each of five acts draws one of three guardians independently from its seeded pool (15 guardians total, 10 new). Bosses are not revealed until the gate is reached. A seed is reproducible; existing revealed fights and defeated guardians are retained when upgrading saves.
+- Ten additional regional normal or elite foes and sixteen branching encounters with named NPCs, each with its own original pixel-art illustration. Recent offers and previously visited content are deprioritized when alternatives are available; dangerous crossroads vary by act and seed. Encounter pools still respect region and depth.
+- Seven additional enemy actions: fortification, empowerment, recovery, weakening, armor exposure, poison and summoning reinforcements. Statuses affect real combat math, expire naturally, and are readable in a compact panel. Guard shortens harmful conditions and mitigates secondary damage. Reinforcements have their own HP and can be directly attacked; only one is active at once, and a foe can summon at most two per fight. Reinforcements use matching creature-family art.
+- Guardian-specific normal and enraged action sequences. The next enemy action stays concise, and the manual result sequence shows the real effect, including damage from poison or reinforcements separately.
+- Developer sandbox: choose a floor, room type and specific enemy or NPC scene to test exact encounters without touching production progress.
+- Existing 10-, 15- and 36-floor expeditions retain their original guardian lineups and combat rules. The expanded system applies to 60-floor expeditions.
+- Dedicated tests cover 180 boss seeds (128 distinct lineups), 84 NPC choice outcomes, the natural encounter pools, all 36 original new art assets, status expiration, reinforcement targeting and migration.
+- Automated balance sample: 42/64 victories (65.6%), zero stalls. Late guardians have slightly more stamina and damage to compensate for turns spent on tactical actions. This remains a small heuristic sample, not a human win rate; the overall balance is still subject to playtesting.
