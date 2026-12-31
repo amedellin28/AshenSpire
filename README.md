@@ -1,6 +1,8 @@
 # The Ashen Spire
 An original D&D-inspired turn-based roguelite, independent of The Long Night campaign.
 
+**v0.11 — Mobile readability** improves the phone interface without changing encounter rules.
+
 **v0.10 — Guardians of the Shifting Spire** adds randomized guardian pools, diverse regional NPCs and monster tactics to the 60-floor campaign.
 
 **v0.9 — Arms of the Spire** expands the 60-floor expedition with repeatable equipment tempering, a deeper class-exclusive loot pool, new illustrated relics, and more rewarding elite victories. Narrative comes first in each encounter. Four original victory cues celebrate skirmishes, elites, guardians, and the summit while separate persistent Music and SFX sliders control loudness. Existing save lengths and earned progress are preserved; game progress and permanent unlocks remain local to the browser.
@@ -171,3 +173,11 @@ node scripts/simulate-game.cjs 8
 - Existing 10-, 15- and 36-floor expeditions retain their original guardian lineups and combat rules. The expanded system applies to 60-floor expeditions.
 - Dedicated tests cover 180 boss seeds (128 distinct lineups), 84 NPC choice outcomes, the natural encounter pools, all 36 original new art assets, status expiration, reinforcement targeting and migration.
 - Automated balance sample: 42/64 victories (65.6%), zero stalls. Late guardians have slightly more stamina and damage to compensate for turns spent on tactical actions. This remains a small heuristic sample, not a human win rate; the overall balance is still subject to playtesting.
+
+## v0.11 — Mobile readability
+
+- Responsive phone layout at widths up to 760px, including single-column combat and reward choices, 16–17px encounter prose and action descriptions, clearer labels, larger touch controls, and safe-area spacing.
+- Mobile-only bottom navigation switches between Encounter, Character (stats, progression, gear, companions) and Expedition (map, relics, log). Compact Controls menu keeps audio, save, atlas and sandbox controls available without filling the screen.
+- Tap question marks for a readable explanation dialog; inspect equipped items, relics and allies with a closeable detail sheet. Desktop hover explanations remain available.
+- Dice and action results use a scrollable mobile dialog with persistent manual Next action/Continue controls. The original desktop layout and saved expeditions remain intact.
+- Browser QA exercised 320px, 390px, and 430px phone-width layouts and the desktop three-column layout. Actual iOS and Android hardware still need player testing.
